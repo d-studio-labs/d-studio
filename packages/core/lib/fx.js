@@ -196,3 +196,116 @@ export const drivetone = createParam('drivetone')
  * @type {(value: number | string | Pattern) => Pattern}
  */
 export const drivelpf = createParam('drivelpf')
+
+// ── EQ (superdirt/eq.scd): four bands over the whole orbit — dry, echoes, springs
+// and room — so it can sit on top of a final composition. Gain in dB is the knob
+// (0 flat); frequency and width are optional. An orbit setting, like drive: the
+// orbit keeps the last value. In the browser it's ignored ──
+
+/**
+ * Low shelf gain in dB, the body (0 flat, default 120 Hz).
+ *
+ * @example
+ * .eqlow(3).eqmud(-4).eqair(2)
+ * @type {(value: number | string | Pattern) => Pattern}
+ */
+export const eqlow = createParam('eqlow')
+
+/**
+ * Low shelf frequency in Hz (default 120).
+ *
+ * @type {(value: number | string | Pattern) => Pattern}
+ */
+export const eqlowfreq = createParam('eqlowfreq')
+
+/**
+ * Mud peak gain in dB, usually a cut (0 flat, default 250 Hz).
+ *
+ * @type {(value: number | string | Pattern) => Pattern}
+ */
+export const eqmud = createParam('eqmud')
+
+/**
+ * Mud peak frequency in Hz (default 250).
+ *
+ * @type {(value: number | string | Pattern) => Pattern}
+ */
+export const eqmudfreq = createParam('eqmudfreq')
+
+/**
+ * Mud peak Q: higher is narrower (default 1).
+ *
+ * @type {(value: number | string | Pattern) => Pattern}
+ */
+export const eqmudq = createParam('eqmudq')
+
+/**
+ * Mid peak gain in dB: presence or scoop (0 flat, default 1 kHz).
+ *
+ * @type {(value: number | string | Pattern) => Pattern}
+ */
+export const eqmid = createParam('eqmid')
+
+/**
+ * Mid peak frequency in Hz (default 1000).
+ *
+ * @type {(value: number | string | Pattern) => Pattern}
+ */
+export const eqmidfreq = createParam('eqmidfreq')
+
+/**
+ * Mid peak Q: higher is narrower (default 1).
+ *
+ * @type {(value: number | string | Pattern) => Pattern}
+ */
+export const eqmidq = createParam('eqmidq')
+
+/**
+ * High shelf gain in dB, the top end (0 flat, default 8 kHz).
+ *
+ * @type {(value: number | string | Pattern) => Pattern}
+ */
+export const eqair = createParam('eqair')
+
+/**
+ * High shelf frequency in Hz (default 8000).
+ *
+ * @type {(value: number | string | Pattern) => Pattern}
+ */
+export const eqairfreq = createParam('eqairfreq')
+
+// ── Vocoder (superdirt/vocoder.scd): the event's own sound (a spoken sample, say) is the
+// modulator, a saw-and-noise carrier at the note you give is shaped by its spectrum, band by
+// band, so the sample sings. Chords: one event per note. In the browser it's ignored ──
+
+/**
+ * How much of the vocoded sound: 0 the plain sound (the effect sleeps) … 1 only the vocoded one.
+ *
+ * @example
+ * sound('voice:0').vocnote(53).vocoder(1)
+ * @type {(value: number | string | Pattern) => Pattern}
+ */
+export const vocoder = createParam('vocoder')
+
+/**
+ * The carrier's pitch, as a MIDI number (53 = F3, default). A number, not a note name:
+ * a sample's own `note` would retune it, not make it sing.
+ *
+ * @type {(value: number | string | Pattern) => Pattern}
+ */
+export const vocnote = createParam('vocnote')
+
+/**
+ * Makes up the level the narrow bands take out (default 1).
+ *
+ * @type {(value: number | string | Pattern) => Pattern}
+ */
+export const vocgain = createParam('vocgain')
+
+/**
+ * How much of the voice's own hiss (above 4.5 kHz) passes through unvocoded: the "s", "t" and
+ * "h" a carrier can't make (default 0.6). 0 is a smoother, duller voice.
+ *
+ * @type {(value: number | string | Pattern) => Pattern}
+ */
+export const vocsib = createParam('vocsib')

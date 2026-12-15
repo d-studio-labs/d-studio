@@ -345,14 +345,14 @@ which needs nothing but Node.
 
 ## `@d-studio-labs/core`'s exports
 
-| Subpath                       | What                                                                                  |
-| ----------------------------- | ------------------------------------------------------------------------------------- |
-| `@d-studio-labs/core/mod`     | `drift` (perlin), `sweep` (sine), `ramp`, `gate`                                      |
-| `@d-studio-labs/core/arrange` | `arrangement(bars)` → `during(…ranges)`, `env(…points)`, `fadeIn`/`fadeOut`           |
-| `@d-studio-labs/core/fx`      | echo times, `evolvingFilter`, `dubSpace`, `dubChord`, delay & spring params           |
-| `@d-studio-labs/core/drums`   | `heartbeat(root)` — a dark kick tuned to the track's root                             |
-| `@d-studio-labs/core/space`   | ambisonic params: `space`, `sphere`, `width`, `roll`, `azim`, `spin`, `elev`, `glide` |
-| `@d-studio-labs/core/midi`    | `midi(part)`, `cc(n)`, `knob(i)`, `around(i, low, high)`, `controls(parts, map)`      |
+| Subpath                       | What                                                                                   |
+| ----------------------------- | -------------------------------------------------------------------------------------- |
+| `@d-studio-labs/core/mod`     | `drift` (perlin), `sweep` (sine), `ramp`, `gate`                                       |
+| `@d-studio-labs/core/arrange` | `arrangement(bars)` → `during(…ranges)`, `env(…points)`, `fadeIn`/`fadeOut`            |
+| `@d-studio-labs/core/fx`      | echo times, `evolvingFilter`, `dubSpace`, `dubChord`, delay, spring, drive & EQ params |
+| `@d-studio-labs/core/drums`   | `heartbeat(root)` — a dark kick tuned to the track's root                              |
+| `@d-studio-labs/core/space`   | ambisonic params: `space`, `sphere`, `width`, `roll`, `azim`, `spin`, `elev`, `glide`  |
+| `@d-studio-labs/core/midi`    | `midi(part)`, `cc(n)`, `knob(i)`, `around(i, low, high)`, `controls(parts, map)`       |
 
 A track is a folder with an `index.js` exporting `BPM`, optional `BARS`, and
 `parts` (each key one lane). Saving any file a track imports hot-swaps the
@@ -364,7 +364,7 @@ pattern while `d-studio play` runs. See `examples/playground/tracks/velvet/index
 packages/core/
   engine/       the runtime: scheduling, MIDI in, OSC out, export, the CLI (cli.mjs)
   lib/          composition helpers tracks import (table above)
-  superdirt/    startup, master (glue/tape/limiter), space (ATK), spring, midi, record
+  superdirt/    startup, master (glue/tape/limiter), space (ATK), spring, drive, eq, vocoder, midi, record
 packages/synths/
   d-modules.scd the shared filter-envelope SynthDef, loaded by core's startup.scd
 packages/create/

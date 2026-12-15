@@ -66,6 +66,8 @@ s.waitForBoot {
 	(here +/+ "space.scd").load;     // ambisonics (ATK): .space .sphere .azim .spin .elev
 	(here +/+ "spring.scd").load;    // spring reverb: .spring .springdecay .springtone
 	(here +/+ "drive.scd").load;     // drive: .drive .drivetone
+	(here +/+ "eq.scd").load;        // EQ: .eqlow .eqmud .eqmid .eqair
+	(here +/+ "vocoder.scd").load;   // vocoder: .vocoder .vocnote .vocgain
 	(here +/+ "midi.scd").load;      // live keys from the engine, with note-offs
 	(here +/+ "record.scd").load;    // npm run export: records the master
 

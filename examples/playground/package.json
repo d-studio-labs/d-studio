@@ -10,6 +10,7 @@
     "export": "d-studio export",
     "test": "d-studio test",
     "samples": "d-studio samples",
+    "voice": "sh scripts/voice.sh",
     "display": "d-studio display"
   },
   "dependencies": {
