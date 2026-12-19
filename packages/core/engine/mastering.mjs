@@ -1,8 +1,9 @@
 // ── Analyzed mastering: measure a mix against a reference curve, then correct ──
 // `learn-reference.mjs` builds the reference from a master you like; `export.mjs`'s
-// `--master` flag uses these same functions to analyze and correct each export.
+// `--master` flag and `master.mjs` (`d-studio master <file.wav>`) both go through
+// `masterFile` to analyze and correct a file toward it.
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, renameSync, rmSync } from 'node:fs'
 
 /** Bands the analyzer measures RMS in — wide enough to stay stable on music, not noise. */
 export const BANDS = [
@@ -148,4 +149,43 @@ export function firequalizerFilter(corrections) {
     .map(({ lo, hi, delta }) => `entry(${Math.round(Math.sqrt(lo * hi))},${delta.toFixed(2)})`)
     .join(';')
   return `firequalizer=gain_entry='${entries}'`
+}
+
+/**
+ * Masters `file` toward `reference`: an EQ pass (per-band corrections), then
+ * loudness normalization to the reference's target. Writes `outFile`; never
+ * touches `file`.
+ *
+ * @param {string} file input wav
+ * @param {string} outFile output wav (24-bit)
+ * @param {{ lufs: number, tp: number, bands: Array<{ name: string, lo: number, hi: number, relative: number }> }} reference
+ * @returns {{ ok: true, corrections: Array<{ name: string, delta: number }> } | { ok: false, error: string }}
+ */
+export function masterFile(file, outFile, reference) {
+  const corrections = correctionFor(analyzeBands(file), reference)
+  const eq = spawnSync('ffmpeg', [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-y',
+    '-i',
+    file,
+    '-af',
+    firequalizerFilter(corrections),
+    '-c:a',
+    'pcm_s24le',
+    outFile,
+  ])
+  if (eq.status !== 0) return { ok: false, error: `EQ pass failed: ${eq.stderr.toString().trim()}` }
+
+  const stats = measureLoudness(outFile, { lufs: reference.lufs, tp: reference.tp })
+  const normalized = outFile.replace(/\.wav$/, '.norm.wav')
+  const apply = applyLoudnorm(outFile, normalized, { lufs: reference.lufs, tp: reference.tp, stats })
+  if (apply.status !== 0) {
+    rmSync(outFile, { force: true })
+    return { ok: false, error: `normalize failed: ${apply.stderr.toString().trim()}` }
+  }
+  rmSync(outFile)
+  renameSync(normalized, outFile)
+  return { ok: true, corrections }
 }

@@ -22,14 +22,7 @@ import { message, bundle, udp } from './osc.mjs'
 import { toDirt } from './dirt.mjs'
 import { loadTrack } from './track.mjs'
 import { PROJECT } from './project.mjs'
-import {
-  analyzeBands,
-  applyLoudnorm,
-  correctionFor,
-  firequalizerFilter,
-  loadReference,
-  measureLoudness,
-} from './mastering.mjs'
+import { loadReference, masterFile } from './mastering.mjs'
 
 miniAllStrings()
 
@@ -187,37 +180,14 @@ if (flags.master) {
       console.log(`  ✗ no reference curve at ${refPath} — run \`d-studio learn-reference <file.wav>\` first`)
     }
     if (reference) {
-      const analyzed = analyzeBands(out)
-      const corrections = correctionFor(analyzed, reference)
       const mastered = out.replace(/\.wav$/, '.mastered.wav')
-      const eq = spawnSync('ffmpeg', [
-        '-hide_banner',
-        '-loglevel',
-        'error',
-        '-y',
-        '-i',
-        out,
-        '-af',
-        firequalizerFilter(corrections),
-        '-c:a',
-        'pcm_s24le',
-        mastered,
-      ])
-      if (eq.status !== 0) {
-        console.log(`  ✗ --master EQ pass failed: ${eq.stderr.trim()}`)
+      const result = masterFile(out, mastered, reference)
+      if (result.ok) {
+        console.log(
+          `✓ ${mastered}  (matched to ${refPath.replace(fileURLToPath(PROJECT), '')}, ${reference.lufs} LUFS)`,
+        )
       } else {
-        const mStats = measureLoudness(mastered, { lufs: reference.lufs, tp: reference.tp })
-        const final = mastered.replace(/\.wav$/, '.norm.wav')
-        const apply = applyLoudnorm(mastered, final, { lufs: reference.lufs, tp: reference.tp, stats: mStats })
-        if (apply.status === 0) {
-          rmSync(mastered)
-          renameSync(final, mastered)
-          console.log(
-            `✓ ${mastered}  (matched to ${refPath.replace(fileURLToPath(PROJECT), '')}, ${reference.lufs} LUFS)`,
-          )
-        } else {
-          console.log(`  ✗ --master normalize failed: ${apply.stderr.trim()}`)
-        }
+        console.log(`  ✗ --master ${result.error}`)
       }
     }
   }
