@@ -17,10 +17,13 @@
 // The console is an instrument: neutral until touched, played from a pattern or OSC.
 // It is a row of band slots, defined in eq-bands.json (add a slot there, nothing else).
 // Each slot b1…bN has type (0 bell · 1 lowshelf · 2 highshelf · 3 hp · 4 lp, or the name),
-// freq (Hz), gain (dB), q and on (0/1), set as b2_gain, b2_freq…
+// freq (Hz), gain (dB), q, on (0/1), slope (hp/lp: 12, 24 or 48 dB/oct) and mode
+// (0 stereo · 1 mid · 2 side, or the name), set as b2_gain, b2_freq…
 //   s("master").b2_gain(-3)   a "master" event sets the console at its onset (lib/master.js)
 //   /dstudio/master key value …   the same, now, from anything that sends OSC
 //   eqlag (0.1)               seconds to glide to a new value
+//   trim (0)                  dB after the console, to level-match an A/B
+//   bypass (0)                1 = the mix without the console and its trim (A/B)
 // The names eq-bands.json lists as aliases (eqlow, eqmid, mhpf, mres …) work as well.
 (
 var dirt = ~dirt, server = ~dirt.server;
@@ -33,10 +36,14 @@ var peakPre = 0, peakPost = 0, loudness = -inf;
 
 // the console's band slots and aliases, from eq-bands.json (the JS params are built from it too)
 var table = (thisProcess.nowExecutingPath.dirname +/+ "eq-bands.json").parseYAMLFile;
-var types = ["bell", "lowshelf", "highshelf", "hp", "lp"];
-var typeIndex = { |v| if (v.isNumber) { v } { types.indexOfEqual(v.asString) ? 0 } };
+var enums = (type: ["bell", "lowshelf", "highshelf", "hp", "lp"], mode: ["stereo", "mid", "side"]);
+// a control's value: names for the enumerated ones (type, mode), numbers for the rest
+var controlValue = { |control, v|
+	if (enums[control.asSymbol].notNil and: { v.isNumber.not }) { enums[control.asSymbol].indexOfEqual(v.asString) ? 0 } { v.asFloat }
+};
 var slotName = { |i, control| ("b" ++ (i + 1) ++ "_" ++ control).asSymbol };
-var generated = table["slots"].size.collect { |i| [\type, \freq, \gain, \q, \on].collect { |c| slotName.(i, c) } }.flat;
+var globals = table["globals"];
+var generated = table["slots"].size.collect { |i| table["controls"].collect { |c| slotName.(i, c) } }.flat;
 var maps = (
 	none: { |v| v },
 	res: { |v| 1 / (1 - (v.clip(0, 1) * 0.95)) }   // 0–1 resonance → Q (the filters' rq = 1 − 0.95·res)
@@ -50,9 +57,9 @@ var resolve = { |pairs|
 			alias[0].collect { |to| [to, maps[alias[1]].(value.asFloat)] }
 		} {
 			if (generated.includes(key)) {
-				[[key, if (key.asString.endsWith("_type")) { typeIndex.(value) } { value.asFloat }]]
+				[[key, controlValue.(key.asString.split($_).last, value)]]
 			} {
-				if (key == \eqlag) { [[key, value.asFloat]] } { [] }
+				if (globals.includesKey(key.asString)) { [[key, value.asFloat]] } { [] }
 			}
 		}
 	}.flat
@@ -61,26 +68,48 @@ table["aliases"].keysValuesDo { |name, to|
 	aliases[name.asSymbol] = if (to.isString) { [[to.asSymbol], \none] } { [to["to"].collect(_.asSymbol), to["map"].asSymbol] }
 };
 
-SynthDef(\dstudio_master, { |in, out = 0, eqlag = 0.1|
-	var sig = In.ar(in, n);
+SynthDef(\dstudio_master, { |in, out = 0|
+	var dry = In.ar(in, n), sig = dry;
 	var pre, k, send = Impulse.kr(4), reset = Delay1.kr(send);   // reset after sending
+	var g = { |name| NamedControl.kr(name.asSymbol, globals[name].asFloat) };
+	var eqlag = g.("eqlag");
+	var bypass = Lag.kr(g.("bypass"), 0.02);
+	// mid/side, for stereo: a band set to mid or side filters only that half
+	var toMS = { |x| [(x[0] + x[1]) / 2, (x[0] - x[1]) / 2] };
+	var fromMS = { |x| [x[0] + x[1], x[0] - x[1]] };
 	// console: one filter per slot, its type picked by the slot's type control
 	table["slots"].do { |row, i|
 		var c = { |control, default| NamedControl.kr(slotName.(i, control), default) };
-		var type = c.(\type, typeIndex.(row["type"]));
+		var type = c.(\type, controlValue.(\type, row["type"]));
 		var on = c.(\on, 1);
+		var slope = c.(\slope, 12);
+		var mode = c.(\mode, 0);
 		var freq = Lag.kr(c.(\freq, row["freq"].asFloat), eqlag).clip(10, 20000);
 		var gain = Lag.kr(c.(\gain, row["gain"].asFloat), eqlag);
 		var rq = 1 / Lag.kr(c.(\q, row["q"].asFloat), eqlag).max(0.1);
+		var ms = if (n == 2) { toMS.(sig) } { sig };
+		var x = if (n == 2) { Select.ar(mode > 0, [sig, ms]) } { sig };
+		// the sweep filters: the first stage resonates, each further one is a plain 12 dB stage
+		var hp = RHPF.ar(x, freq, rq), lp = RLPF.ar(x, freq, rq);
+		var hp2 = RHPF.ar(hp, freq, 0.7071), lp2 = RLPF.ar(lp, freq, 0.7071);
+		var hp4 = RHPF.ar(RHPF.ar(hp2, freq, 0.7071), freq, 0.7071);
+		var lp4 = RLPF.ar(RLPF.ar(lp2, freq, 0.7071), freq, 0.7071);
+		var steep = (slope > 18) + (slope > 36);   // 12 → 0, 24 → 1, 48 → 2
 		var filtered = Select.ar(type, [
-			BPeakEQ.ar(sig, freq, rq, gain),
-			BLowShelf.ar(sig, freq, rq, gain),
-			BHiShelf.ar(sig, freq, rq, gain),
-			RHPF.ar(sig, freq, rq),
-			RLPF.ar(sig, freq, rq),
+			BPeakEQ.ar(x, freq, rq, gain),
+			BLowShelf.ar(x, freq, rq, gain),
+			BHiShelf.ar(x, freq, rq, gain),
+			Select.ar(steep, [hp, hp2, hp4]),
+			Select.ar(steep, [lp, lp2, lp4]),
 		]);
+		if (n == 2) {
+			// stereo: the filtered pair as it is; mid: its mid half with the original side; side: the reverse
+			filtered = Select.ar(mode, [filtered, fromMS.([filtered[0], ms[1]]), fromMS.([ms[0], filtered[1]])]);
+		};
 		sig = Select.ar(on, [sig, filtered]);
 	};
+	// A/B: bypass drops the console and its trim together
+	sig = (sig * g.("trim").dbamp * (1 - bypass)) + (dry * bypass);
 	// glue: 2:1 above −18 dB, 10 ms attack so the kick's hit gets through, 150 ms release
 	sig = Compander.ar(sig, Mix(sig) / n, -18.dbamp, 1, 0.5, 0.01, 0.15);
 	// tape warmth: unity for quiet signals, rounds off only the peaks

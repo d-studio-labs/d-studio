@@ -19,17 +19,17 @@ import table from '../superdirt/eq-bands.json' with { type: 'json' }
  */
 export const master = (perCycle = 4) => s('master').segment(perCycle)
 
-const CONTROLS = ['type', 'freq', 'gain', 'q', 'on']
-for (let slot = 1; slot <= table.slots.length; slot++) for (const c of CONTROLS) createParam(`b${slot}_${c}`)
+for (let slot = 1; slot <= table.slots.length; slot++) for (const c of table.controls) createParam(`b${slot}_${c}`)
 
 /**
  * Set one band slot: type (`bell`, `lowshelf`, `highshelf`, `hp`, `lp`), `freq` in Hz,
- * `gain` in dB, `q`, `on`. Each value may be a pattern. Use it with `.apply`.
+ * `gain` in dB, `q`, `on`, `slope` (hp/lp: 12, 24 or 48 dB/oct) and `mode` (`stereo`, `mid`,
+ * `side`). Each value may be a pattern. Use it with `.apply`.
  *
  * @example
  * master(4).apply(band(2, { type: 'bell', freq: 300, gain: -3, q: 1.2 }))
  * @param {number} slot 1 to the number of slots in eq-bands.json
- * @param {{type?: string, freq?: number | Pattern, gain?: number | Pattern, q?: number | Pattern, on?: number | Pattern}} controls
+ * @param {{type?: string, freq?: number | Pattern, gain?: number | Pattern, q?: number | Pattern, on?: number | Pattern, slope?: number | Pattern, mode?: string}} controls
  * @returns {(p: Pattern) => Pattern}
  */
 export const band = (slot, controls) => (p) =>
@@ -58,3 +58,7 @@ export const mlpf = createParam('mlpf')
 export const mres = createParam('mres')
 /** Seconds the console glides to a new setting (default 0.1). */
 export const eqlag = createParam('eqlag')
+/** dB after the console, to level-match it against its bypass. */
+export const trim = createParam('trim')
+/** 1 plays the mix without the console and its trim, for an A/B. */
+export const bypass = createParam('bypass')
