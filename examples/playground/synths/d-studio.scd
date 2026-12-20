@@ -55,7 +55,7 @@ SynthDef(\dpadsweep, { |out, sustain = 1, pan, freq = 440, speed = 1, accelerate
 	// the peak's gain grows as rq shrinks: ×√rq keeps it in line. No drive: the
 	// tanh only catches the loudest peaks, it stays clean below them
 	sound = RLPF.ar(sound, (f * voice * (2 ** sweep)).clip(40, 12000), rq) * rq.sqrt;
-	sound = (sound * 0.5).tanh;
+	sound = topEnvironment[\dstudioTanh].(sound * 0.5);
 	Out.ar(out, DirtPan.ar(sound, ~dirt.numChannels, pan, env));
 }).add;
 
@@ -71,7 +71,7 @@ SynthDef(\dchord, { |out, sustain = 1, pan, freq = 440, speed = 1, accelerate = 
 	var drift = SinOsc.kr([0.53, 0.71], [0, 0.5pi]) * detune;   // two slow, unrelated rates
 	var saws = Saw.ar(f) + (Mix(Saw.ar(f * drift.midiratio)) * chorus);
 	var sub = Pulse.ar(f / 2, 0.5) * voice;
-	var sound = ((saws * 0.5 + sub) * 0.5).tanh * 0.7;   // soft clip: a little analog push
+	var sound = topEnvironment[\dstudioTanh].((saws * 0.5 + sub) * 0.5) * 0.7;   // soft clip: a little analog push
 	Out.ar(out, DirtPan.ar(sound, ~dirt.numChannels, pan, env));
 }).add;
 
@@ -97,7 +97,7 @@ SynthDef(\dsuper, { |out, sustain = 1, pan, freq = 440, speed = 1, accelerate = 
 	var sub = Pulse.ar(f / 2, 0.5) * voice;
 	var both = spread.clip(0, 1) * 0.5 + 0.5;
 	var sound = [(l * both) + (r * (1 - both)), (r * both) + (l * (1 - both))] + sub;
-	sound = (sound * 0.35).tanh * 0.8;   // soft clip: a little analog push
+	sound = topEnvironment[\dstudioTanh].(sound * 0.35) * 0.8;   // soft clip: a little analog push
 	Out.ar(out, DirtPan.ar(sound, ~dirt.numChannels, pan, env));
 }).add;
 
@@ -109,7 +109,25 @@ SynthDef(\dsub, { |out, sustain = 1, pan, freq = 65, speed = 1, accelerate = 0, 
 	var env = EnvGen.ar(Env([0, 1, 1, 0], [0.01, (sustain - 0.05).max(0), 0.04], \sin), doneAction: 2);
 	var f = freq * DirtFreqScale.kr(speed, accelerate, sustain) * EnvGen.kr(Env([penv.midiratio, 1], [pdecay], \exp));
 	var sound = SinOsc.ar(f) + (SinOsc.ar(f * 2) * voice * 0.5);
-	sound = (sound * (1 + voice)).tanh / (1 + voice).tanh * 0.5;   // same peak, any voice
+	sound = topEnvironment[\dstudioTanh].(sound * (1 + voice)) / (1 + voice).tanh * 0.5;   // same peak, any voice
+	Out.ar(out, DirtPan.ar(sound, ~dirt.numChannels, pan, env));
+}).add;
+
+// ddub: roots-reggae bass, after a flatwound electric bass through a tube amp (Aston Barrett,
+// Family Man, the King Tubby mixes). A strong fundamental, a soft triangle/saw body behind it
+// (voice 0–1) that starts bright and relaxes in ~0.12 s to its fifth harmonic (the pluck's
+// "thunk", thunk = how bright it starts; the body never closes below 5× the note, or only
+// the sine is left and it vanishes on a small speaker), a note that sags a little as it is held, and warm tube-style saturation
+// (warm 0–1). Dry by tradition: no filter of its own, shape it with .lpf()
+// 6 ms in, 40 ms out
+SynthDef(\ddub, { |out, sustain = 0.5, pan, freq = 65, speed = 1, accelerate = 0, voice = 0.4, warm = 0.5, thunk = 0.5|
+	var env = EnvGen.ar(Env([0, 1, 0.55, 0], [0.006, (sustain - 0.046).max(0.01), 0.04]), doneAction: 2);
+	var f = freq * DirtFreqScale.kr(speed, accelerate, sustain) * (1 + LFNoise2.kr(0.7, 0.0015));   // a hand's drift
+	var body = (LFTri.ar(f) * 0.7) + (Saw.ar(f) * 0.3);
+	var pluck = LPF.ar(body, f * (5 + (EnvGen.kr(Env([1, 0], [0.12], -4)) * thunk * 12)));
+	var drive = 1 + (warm * 3);
+	var sound = SinOsc.ar(f) + (pluck * voice);
+	sound = topEnvironment[\dstudioTanh].(sound * drive * 0.7) / drive.tanh * 0.5;   // level held across warm
 	Out.ar(out, DirtPan.ar(sound, ~dirt.numChannels, pan, env));
 }).add;
 
@@ -123,7 +141,7 @@ SynthDef(\dkick, { |out, sustain = 0.4, pan, freq = 49, penv = 24, pdecay = 0.05
 	var pitch = freq * EnvGen.ar(Env([penv.midiratio, 1], [pdecay], \exp));
 	var body = SinOsc.ar(pitch, 0.5pi);
 	var thump = LPF.ar(WhiteNoise.ar, 1200) * EnvGen.ar(Env.perc(0.001, 0.012)) * 0.15 * click;
-	var sound = ((body + thump) * 1.4).tanh * 0.6;   // soft clip: rounder, a little warmth
+	var sound = topEnvironment[\dstudioTanh].((body + thump) * 1.4) * 0.6;   // soft clip: rounder, a little warmth
 	Out.ar(out, DirtPan.ar(sound, ~dirt.numChannels, pan, amp));
 }).add;
 
@@ -146,7 +164,7 @@ SynthDef(\dbd, { |out, sustain = 0.5, pan, freq = 44, penv = 20, pdecay = 0.06, 
 	var sine = SinOsc.ar(freq * Rand(-0.05, 0.05).midiratio * pitch, 0.5pi);
 	var tick = LPF.ar(WhiteNoise.ar, 1200) * EnvGen.ar(Env.perc(0.001, 0.012)) * click * 0.4;
 	var k = 1 + (drive * 3);
-	var sound = ((sine + tick) * amp * k).tanh / k.tanh;
+	var sound = topEnvironment[\dstudioTanh].((sine + tick) * amp * k) / k.tanh;
 	sound = HPF.ar(BLowPass4.ar(sound, tone.clip(200, 18000), 0.8), 25);
 	Out.ar(out, DirtPan.ar(sound * 0.5 * Rand(0.97, 1), ~dirt.numChannels, pan));
 }).add;
@@ -262,7 +280,7 @@ SynthDef(\dkeys, { |out, sustain = 1, pan, freq = 440, speed = 1, accelerate = 0
 	var body = SinOsc.ar(f, SinOsc.ar(f) * index);
 	var bark = SinOsc.ar(f * 4.01, SinOsc.ar(f * 14) * voice) * EnvGen.ar(Env.perc(0.0005, 0.12)) * 0.12 * voice;
 	var sound = (body + bark) * decay * SinOsc.kr(4.3).range(0.85, 1);
-	sound = (sound * 1.4).tanh * 0.5;
+	sound = topEnvironment[\dstudioTanh].(sound * 1.4) * 0.5;
 	Out.ar(out, DirtPan.ar(sound, ~dirt.numChannels, pan, gate));
 }).add;
 
@@ -273,7 +291,7 @@ SynthDef(\dbass, { |out, sustain = 0.3, pan, freq = 55, speed = 1, accelerate = 
 	var env = EnvGen.ar(Env([0, 1, 1, 0], [0.005, (sustain - 0.03).max(0.01), 0.025]), doneAction: 2);
 	var f = freq * DirtFreqScale.kr(speed, accelerate, sustain);
 	var top = (Saw.ar(f) * 0.5) + (Pulse.ar(f, 0.4) * 0.3);
-	var sound = (((SinOsc.ar(f) * 0.8) + (top * voice)) * 1.3).tanh * 0.6;
+	var sound = topEnvironment[\dstudioTanh].(((SinOsc.ar(f) * 0.8) + (top * voice)) * 1.3) * 0.6;
 	Out.ar(out, DirtPan.ar(sound, ~dirt.numChannels, pan, env));
 }).add;
 
@@ -297,7 +315,7 @@ SynthDef(\dtape, { |out, sustain = 1, pan, freq = 440, speed = 1, accelerate = 0
 	var flutter = SinOsc.kr(6.1) * voice * 0.03;
 	var f = freq * DirtFreqScale.kr(speed, accelerate, sustain) * (wow + flutter).midiratio;
 	var saws = LPF.ar(Saw.ar(f * [0.998, 1.002]), (f * (4 - (voice * 2))).clip(100, 6000));
-	var sound = (((saws * 0.5) + (SinOsc.ar(f) * 0.4)) * 1.6).tanh * 0.5;
+	var sound = topEnvironment[\dstudioTanh].(((saws * 0.5) + (SinOsc.ar(f) * 0.4)) * 1.6) * 0.5;
 	Out.ar(out, DirtPan.ar(sound, ~dirt.numChannels, pan, env));
 }).add;
 
@@ -380,7 +398,7 @@ SynthDef(\dbasspad, { |out, sustain = 1, pan, freq = 87, speed = 1, accelerate =
 	var saws = [-1, -0.5, 0, 0.5, 1].collect { |v| LFSaw.ar(f * (v * detune).midiratio, Rand(0, 2)) };
 	var sound = Splay.ar(saws, 0.6) * 0.5;
 	sound = BLowPass4.ar(sound, (bright * climb * (2 ** (lfo * lfodepth))).clip(40, 6000), 0.6);
-	sound = (sound * 2).tanh * 0.5 * level;
+	sound = topEnvironment[\dstudioTanh].(sound * 2) * 0.5 * level;
 	Out.ar(out, DirtPan.ar(sound, ~dirt.numChannels, pan, env));
 }).add;
 
@@ -398,7 +416,7 @@ SynthDef(\dlead, { |out, sustain = 0.1, pan, freq = 440, speed = 1, accelerate =
 	var width = (pw + (SinOsc.kr(pwrate, Rand(0, 2pi)) * 0.2)).clip(0.1, 0.9);
 	var pulse = Pulse.ar(f / 2, width) * sub;
 	var sound = (saws * 0.5) + pulse;
-	sound = (sound * 1.2).tanh * 0.6;
+	sound = topEnvironment[\dstudioTanh].(sound * 1.2) * 0.6;
 	Out.ar(out, DirtPan.ar(sound, ~dirt.numChannels, pan, env));
 }).add;
 )

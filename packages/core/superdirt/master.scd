@@ -27,7 +27,7 @@ SynthDef(\dstudio_master, { |in, out = 0|
 	// glue: 2:1 above −18 dB, 10 ms attack so the kick's hit gets through, 150 ms release
 	sig = Compander.ar(sig, Mix(sig) / n, -18.dbamp, 1, 0.5, 0.01, 0.15);
 	// tape warmth: unity for quiet signals, rounds off only the peaks
-	sig = (sig * 1.25).tanh / 1.25;
+	sig = topEnvironment[\dstudioTanh].(sig * 1.25) / 1.25;
 	pre = sig;
 	sig = Limiter.ar(sig, ceiling, 0.005);
 	// meter: peaks before and after the limiter, K-weighted mean square (≈ LUFS)
