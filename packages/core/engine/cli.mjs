@@ -15,6 +15,7 @@ const commands = {
   test: './soundcheck.mjs',
   display: './display.mjs',
   'learn-reference': './learn-reference.mjs',
+  'eq-match': './eq-match.mjs',
 }
 
 const SCLANG = process.env.SCLANG || '/Applications/SuperCollider.app/Contents/MacOS/sclang'
