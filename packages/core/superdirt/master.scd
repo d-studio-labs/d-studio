@@ -124,15 +124,15 @@ SynthDef(\dstudio_master, { |in, out = 0|
 			{ BPeakEQ.ar(x, freq, rq, gain) },
 			{ BLowShelf.ar(x, freq, rq, gain) },
 			{ BHiShelf.ar(x, freq, rq, gain) },
-			{ sweep.(RHPF.ar(_, _, _)) },
-			{ sweep.(RLPF.ar(_, _, _)) },
+			{ sweep.(BHiPass.ar(_, _, _)) },
+			{ sweep.(BLowPass.ar(_, _, _)) },
 		];
 		var made = allowed.collect { |t| make[t].value };
 		var filtered = if (made.size == 1) { made[0] } {
 			Select.ar(Select.kr(type.clip(0, 4), 5.collect { |t| allowed.indexOf(t) ? 0 }), made)
 		};
 		// a sweep filter parked at its end (hp at 10 Hz, lp at 20 kHz) is out of the signal path:
-		// an RLPF at 20 kHz still droops the top octave at 48 kHz, so "neutral" would not be neutral
+		// a low-pass at 20 kHz still droops the top octave at 48 kHz, so "neutral" would not be neutral
 		var live = Select.kr(type.clip(0, 4), [1, 1, 1, freq > 10.5, freq < 19900]);
 		if (useMS) {
 			// stereo: the filtered pair as it is; mid: its mid half with the original side; side: the reverse
