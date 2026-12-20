@@ -16,6 +16,9 @@
 //
 // The console is an instrument: neutral until touched, played from a pattern or OSC.
 // It is a row of band slots, defined in eq-bands.json (add a slot there, nothing else).
+// A slot only builds what its row allows, because every filter a slot could switch to costs CPU
+// all the time: "types" (the filter types its type control may pick), "slopes" (the hp/lp steepness
+// it may use), "ms" and "dyn" (false: no mid/side, no dynamic detector). Each defaults to everything.
 // Each slot b1…bN has type (0 bell · 1 lowshelf · 2 highshelf · 3 hp · 4 lp, or the name),
 // freq (Hz), gain (dB), q, on (0/1), slope (hp/lp: 12, 24 or 48 dB/oct) and mode
 // (0 stereo · 1 mid · 2 side, or the name), set as b2_gain, b2_freq…
@@ -80,41 +83,58 @@ SynthDef(\dstudio_master, { |in, out = 0|
 	var toMS = { |x| [(x[0] + x[1]) / 2, (x[0] - x[1]) / 2] };
 	var fromMS = { |x| [x[0] + x[1], x[0] - x[1]] };
 	// console: one filter per slot, its type picked by the slot's type control
+	// A slot builds only what its row in eq-bands.json allows ("types", "slopes", "ms", "dyn"; each
+	// defaults to everything). SuperCollider can't skip a UGen at runtime, so a type, a 48 dB cascade,
+	// mid/side or a detector a slot can never use would run (and cost CPU) all the same
 	table["slots"].do { |row, i|
 		var c = { |control, default| NamedControl.kr(slotName.(i, control), default) };
+		var typeNames = enums[\type];
+		var allowed = (row["types"] ?? typeNames).collect { |t| typeNames.indexOfEqual(t.asString) };
+		var stages = ((row["slopes"] ?? [12, 24, 48]).collect(_.asInteger).maxItem / 12).asInteger;   // 12→1, 24→2, 48→4 biquads
+		var useMS = (n == 2) and: { row["ms"].asString != "false" };
+		var useDyn = row["dyn"].asString != "false";
 		var type = c.(\type, controlValue.(\type, row["type"]));
 		var on = c.(\on, 1);
 		var slope = c.(\slope, 12);
 		var mode = c.(\mode, 0);
 		var freq = Lag.kr(c.(\freq, row["freq"].asFloat), eqlag).clip(10, 20000);
 		var dyn = c.(\dyn, 0);
+		var thresh = c.(\thresh, -30), attack = c.(\attack, 0.01), release = c.(\release, 0.15);
 		var gainSet = Lag.kr(c.(\gain, row["gain"].asFloat), eqlag);
 		var rq = 1 / Lag.kr(c.(\q, row["q"].asFloat), eqlag).max(0.1);
-		var ms = if (n == 2) { toMS.(sig) } { sig };
-		var x = if (n == 2) { Select.ar(mode > 0, [sig, ms]) } { sig };
+		var ms = if (useMS) { toMS.(sig) } { sig };
+		var x = if (useMS) { Select.ar(mode > 0, [sig, ms]) } { sig };
 		// dynamic: the band's own level (band-pass at the slot's freq and q, on what the slot acts on)
 		// against thresh; the gain scales from none at thresh to all of it 6 dB above
-		var heard = if (n == 2) { Select.ar(mode, [Mix(x) / 2, x[0], x[1]]) } { Mix(x) / n };
-		var level = Amplitude.kr(BPF.ar(heard, freq, rq), c.(\attack, 0.01), c.(\release, 0.15)).ampdb;
-		var follow = ((level - c.(\thresh, -30)) / 6).clip(0, 1);
-		var gain = gainSet * (1 - dyn + (dyn * follow));
+		var gain = if (useDyn) {
+			var heard = if (useMS) { Select.ar(mode, [Mix(x) / 2, x[0], x[1]]) } { Mix(x) / n };
+			var level = Amplitude.kr(BPF.ar(heard, freq, rq), attack, release).ampdb;
+			gainSet * (1 - dyn + (dyn * ((level - thresh) / 6).clip(0, 1)))
+		} { gainSet };
 		// the sweep filters: the first stage resonates, each further one is a plain 12 dB stage
-		var hp = RHPF.ar(x, freq, rq), lp = RLPF.ar(x, freq, rq);
-		var hp2 = RHPF.ar(hp, freq, 0.7071), lp2 = RLPF.ar(lp, freq, 0.7071);
-		var hp4 = RHPF.ar(RHPF.ar(hp2, freq, 0.7071), freq, 0.7071);
-		var lp4 = RLPF.ar(RLPF.ar(lp2, freq, 0.7071), freq, 0.7071);
 		var steep = (slope > 18) + (slope > 36);   // 12 → 0, 24 → 1, 48 → 2
-		var filtered = Select.ar(type, [
-			BPeakEQ.ar(x, freq, rq, gain),
-			BLowShelf.ar(x, freq, rq, gain),
-			BHiShelf.ar(x, freq, rq, gain),
-			Select.ar(steep, [hp, hp2, hp4]),
-			Select.ar(steep, [lp, lp2, lp4]),
-		]);
+		var sweep = { |filter|
+			var first = filter.(x, freq, rq);
+			var second = if (stages >= 2) { filter.(first, freq, 0.7071) };
+			var fourth = if (stages >= 4) { filter.(filter.(second, freq, 0.7071), freq, 0.7071) };
+			var options = [first, second, fourth].select(_.notNil);
+			if (options.size == 1) { first } { Select.ar(steep.clip(0, options.size - 1), options) }
+		};
+		var make = [
+			{ BPeakEQ.ar(x, freq, rq, gain) },
+			{ BLowShelf.ar(x, freq, rq, gain) },
+			{ BHiShelf.ar(x, freq, rq, gain) },
+			{ sweep.(RHPF.ar(_, _, _)) },
+			{ sweep.(RLPF.ar(_, _, _)) },
+		];
+		var made = allowed.collect { |t| make[t].value };
+		var filtered = if (made.size == 1) { made[0] } {
+			Select.ar(Select.kr(type.clip(0, 4), 5.collect { |t| allowed.indexOf(t) ? 0 }), made)
+		};
 		// a sweep filter parked at its end (hp at 10 Hz, lp at 20 kHz) is out of the signal path:
 		// an RLPF at 20 kHz still droops the top octave at 48 kHz, so "neutral" would not be neutral
 		var live = Select.kr(type.clip(0, 4), [1, 1, 1, freq > 10.5, freq < 19900]);
-		if (n == 2) {
+		if (useMS) {
 			// stereo: the filtered pair as it is; mid: its mid half with the original side; side: the reverse
 			filtered = Select.ar(mode, [filtered, fromMS.([filtered[0], ms[1]]), fromMS.([ms[0], filtered[1]])]);
 		};
