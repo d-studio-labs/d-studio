@@ -9,7 +9,7 @@
     { "type": "bell", "freq": 800, "gain": 0, "q": 1 },
     { "type": "bell", "freq": 3000, "gain": 0, "q": 1 }
   ],
-  "controls": ["type", "freq", "gain", "q", "on", "slope", "mode"],
+  "controls": ["type", "freq", "gain", "q", "on", "slope", "mode", "dyn", "thresh", "attack", "release"],
   "globals": { "eqlag": 0.1, "trim": 0, "bypass": 0 },
   "aliases": {
     "eqlow": "b1_gain",

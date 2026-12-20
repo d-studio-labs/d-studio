@@ -19,6 +19,8 @@
 // Each slot b1…bN has type (0 bell · 1 lowshelf · 2 highshelf · 3 hp · 4 lp, or the name),
 // freq (Hz), gain (dB), q, on (0/1), slope (hp/lp: 12, 24 or 48 dB/oct) and mode
 // (0 stereo · 1 mid · 2 side, or the name), set as b2_gain, b2_freq…
+// A bell or shelf turns dynamic with dyn (0–1): its gain then applies only while the band's
+// own level is above thresh (dB, default −30), over 6 dB, with attack and release (s).
 //   s("master").b2_gain(-3)   a "master" event sets the console at its onset (lib/master.js)
 //   /dstudio/master key value …   the same, now, from anything that sends OSC
 //   eqlag (0.1)               seconds to glide to a new value
@@ -85,10 +87,17 @@ SynthDef(\dstudio_master, { |in, out = 0|
 		var slope = c.(\slope, 12);
 		var mode = c.(\mode, 0);
 		var freq = Lag.kr(c.(\freq, row["freq"].asFloat), eqlag).clip(10, 20000);
-		var gain = Lag.kr(c.(\gain, row["gain"].asFloat), eqlag);
+		var dyn = c.(\dyn, 0);
+		var gainSet = Lag.kr(c.(\gain, row["gain"].asFloat), eqlag);
 		var rq = 1 / Lag.kr(c.(\q, row["q"].asFloat), eqlag).max(0.1);
 		var ms = if (n == 2) { toMS.(sig) } { sig };
 		var x = if (n == 2) { Select.ar(mode > 0, [sig, ms]) } { sig };
+		// dynamic: the band's own level (band-pass at the slot's freq and q, on what the slot acts on)
+		// against thresh; the gain scales from none at thresh to all of it 6 dB above
+		var heard = if (n == 2) { Select.ar(mode, [Mix(x) / 2, x[0], x[1]]) } { Mix(x) / n };
+		var level = Amplitude.kr(BPF.ar(heard, freq, rq), c.(\attack, 0.01), c.(\release, 0.15)).ampdb;
+		var follow = ((level - c.(\thresh, -30)) / 6).clip(0, 1);
+		var gain = gainSet * (1 - dyn + (dyn * follow));
 		// the sweep filters: the first stage resonates, each further one is a plain 12 dB stage
 		var hp = RHPF.ar(x, freq, rq), lp = RLPF.ar(x, freq, rq);
 		var hp2 = RHPF.ar(hp, freq, 0.7071), lp2 = RLPF.ar(lp, freq, 0.7071);
