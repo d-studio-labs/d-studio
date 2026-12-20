@@ -15,11 +15,13 @@
 //   DIRT_METER=0 npm run dirt     no meter lines
 //
 // The console is an instrument: neutral until touched, played from a pattern or OSC.
-//   s("master").eqlow(-6)   a "master" event sets the console at its onset (lib/master.js)
+// It is a row of band slots, defined in eq-bands.json (add a slot there, nothing else).
+// Each slot b1…bN has type (0 bell · 1 lowshelf · 2 highshelf · 3 hp · 4 lp, or the name),
+// freq (Hz), gain (dB), q and on (0/1), set as b2_gain, b2_freq…
+//   s("master").b2_gain(-3)   a "master" event sets the console at its onset (lib/master.js)
 //   /dstudio/master key value …   the same, now, from anything that sends OSC
-//   eqlow eqmid eqhigh   dB, shelves and a peak          eqlowf (120) eqmidf (1500) eqhighf (5000)  Hz
-//   eqmidq (1)           mid bandwidth, octaves           mhpf (10) mlpf (20000)  sweep filters, Hz
-//   mres (0)             their resonance, 0–1             eqlag (0.1)  seconds to glide to a new value
+//   eqlag (0.1)               seconds to glide to a new value
+// The names eq-bands.json lists as aliases (eqlow, eqmid, mhpf, mres …) work as well.
 (
 var dirt = ~dirt, server = ~dirt.server;
 var n = dirt.numChannels, numOrbits = dirt.orbits.size;
@@ -28,20 +30,57 @@ var duckBus = Bus.audio(server, numOrbits);   // one duck amount per orbit, summ
 var ceiling = -1.dbamp;
 var parse = { |v| v.asString.split($ ).reject(_.isEmpty).collect(_.asFloat) };   // "3 5" or 3.0
 var peakPre = 0, peakPost = 0, loudness = -inf;
-var consoleControls = [\eqlow, \eqlowf, \eqmid, \eqmidf, \eqmidq, \eqhigh, \eqhighf, \mhpf, \mlpf, \mres, \eqlag];
 
-SynthDef(\dstudio_master, { |in, out = 0, eqlow = 0, eqlowf = 120, eqmid = 0, eqmidf = 1500, eqmidq = 1,
-	eqhigh = 0, eqhighf = 5000, mhpf = 10, mlpf = 20000, mres = 0, eqlag = 0.1|
+// the console's band slots and aliases, from eq-bands.json (the JS params are built from it too)
+var table = (thisProcess.nowExecutingPath.dirname +/+ "eq-bands.json").parseYAMLFile;
+var types = ["bell", "lowshelf", "highshelf", "hp", "lp"];
+var typeIndex = { |v| if (v.isNumber) { v } { types.indexOfEqual(v.asString) ? 0 } };
+var slotName = { |i, control| ("b" ++ (i + 1) ++ "_" ++ control).asSymbol };
+var generated = table["slots"].size.collect { |i| [\type, \freq, \gain, \q, \on].collect { |c| slotName.(i, c) } }.flat;
+var maps = (
+	none: { |v| v },
+	res: { |v| 1 / (1 - (v.clip(0, 1) * 0.95)) }   // 0–1 resonance → Q (the filters' rq = 1 − 0.95·res)
+);
+var aliases = IdentityDictionary.new;
+// event or OSC pairs [key, value, …] → control pairs for the master synth; unknown keys are dropped
+var resolve = { |pairs|
+	pairs.clump(2).collect { |kv|
+		var key = kv[0].asSymbol, value = kv[1], alias = aliases[key];
+		if (alias.notNil) {
+			alias[0].collect { |to| [to, maps[alias[1]].(value.asFloat)] }
+		} {
+			if (generated.includes(key)) {
+				[[key, if (key.asString.endsWith("_type")) { typeIndex.(value) } { value.asFloat }]]
+			} {
+				if (key == \eqlag) { [[key, value.asFloat]] } { [] }
+			}
+		}
+	}.flat
+};
+table["aliases"].keysValuesDo { |name, to|
+	aliases[name.asSymbol] = if (to.isString) { [[to.asSymbol], \none] } { [to["to"].collect(_.asSymbol), to["map"].asSymbol] }
+};
+
+SynthDef(\dstudio_master, { |in, out = 0, eqlag = 0.1|
 	var sig = In.ar(in, n);
 	var pre, k, send = Impulse.kr(4), reset = Delay1.kr(send);   // reset after sending
-	var rq = 1 - (mres.clip(0, 1) * 0.95);
-	var lag = { |x| Lag.kr(x, eqlag) };
-	// console: shelves and a peak, then the sweep filters (resonant, RHPF/RLPF)
-	sig = BLowShelf.ar(sig, lag.(eqlowf).clip(20, 2000), 1, lag.(eqlow));
-	sig = BPeakEQ.ar(sig, lag.(eqmidf).clip(50, 12000), eqmidq.max(0.1), lag.(eqmid));
-	sig = BHiShelf.ar(sig, lag.(eqhighf).clip(500, 18000), 1, lag.(eqhigh));
-	sig = RHPF.ar(sig, lag.(mhpf).clip(10, 12000), rq);
-	sig = RLPF.ar(sig, lag.(mlpf).clip(200, 20000), rq);
+	// console: one filter per slot, its type picked by the slot's type control
+	table["slots"].do { |row, i|
+		var c = { |control, default| NamedControl.kr(slotName.(i, control), default) };
+		var type = c.(\type, typeIndex.(row["type"]));
+		var on = c.(\on, 1);
+		var freq = Lag.kr(c.(\freq, row["freq"].asFloat), eqlag).clip(10, 20000);
+		var gain = Lag.kr(c.(\gain, row["gain"].asFloat), eqlag);
+		var rq = 1 / Lag.kr(c.(\q, row["q"].asFloat), eqlag).max(0.1);
+		var filtered = Select.ar(type, [
+			BPeakEQ.ar(sig, freq, rq, gain),
+			BLowShelf.ar(sig, freq, rq, gain),
+			BHiShelf.ar(sig, freq, rq, gain),
+			RHPF.ar(sig, freq, rq),
+			RLPF.ar(sig, freq, rq),
+		]);
+		sig = Select.ar(on, [sig, filtered]);
+	};
 	// glue: 2:1 above −18 dB, 10 ms attack so the kick's hit gets through, 150 ms release
 	sig = Compander.ar(sig, Mix(sig) / n, -18.dbamp, 1, 0.5, 0.01, 0.15);
 	// tape warmth: unity for quiet signals, rounds off only the peaks
@@ -104,13 +143,13 @@ dirt.addModule('duck', { |dirtEvent|
 // the console from a pattern: a "master" event sets the controls it carries, at its
 // onset, and plays nothing (a `play` function replaces SuperDirt's own synth start)
 dirt.soundLibrary.addSynth(\master, (play: {
-	var set = consoleControls.collect { |k| currentEnvironment[k] !? { |v| [k, v.asFloat] } }.reject(_.isNil).flatten;
+	var set = resolve.(currentEnvironment.keys.asArray.collect { |k| [k, currentEnvironment[k]] }.flat);
 	if (set.notEmpty) { server.makeBundle(~latency, { topEnvironment[\dstudioMaster].performList(\set, set) }) };   // the event is the environment here: ~dstudioMaster would be its own key
 }));
 
 // ...or from OSC, now: /dstudio/master eqmid -3 mhpf 200
 OSCdef(\dstudioMasterSet, { |msg|
-	var set = msg[1..].clump(2).select { |kv| consoleControls.includes(kv[0].asSymbol) }.collect { |kv| [kv[0].asSymbol, kv[1].asFloat] }.flatten;
+	var set = resolve.(msg[1..]);
 	if (set.notEmpty) { ~dstudioMaster.performList(\set, set) };
 }, '/dstudio/master').permanent_(true);
 
