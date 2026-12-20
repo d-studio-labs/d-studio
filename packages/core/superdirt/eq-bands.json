@@ -1,0 +1,26 @@
+{
+  "slots": [
+    { "type": "lowshelf", "freq": 120, "gain": 0, "q": 1 },
+    { "type": "bell", "freq": 1500, "gain": 0, "q": 1 },
+    { "type": "highshelf", "freq": 5000, "gain": 0, "q": 1 },
+    { "type": "hp", "freq": 10, "gain": 0, "q": 1 },
+    { "type": "lp", "freq": 20000, "gain": 0, "q": 1 },
+    { "type": "bell", "freq": 250, "gain": 0, "q": 1 },
+    { "type": "bell", "freq": 800, "gain": 0, "q": 1 },
+    { "type": "bell", "freq": 3000, "gain": 0, "q": 1 }
+  ],
+  "controls": ["type", "freq", "gain", "q", "on", "slope", "mode", "dyn", "thresh", "attack", "release"],
+  "globals": { "eqlag": 0.1, "trim": 0, "bypass": 0 },
+  "aliases": {
+    "eqlow": "b1_gain",
+    "eqlowf": "b1_freq",
+    "eqmid": "b2_gain",
+    "eqmidf": "b2_freq",
+    "eqmidq": "b2_q",
+    "eqhigh": "b3_gain",
+    "eqhighf": "b3_freq",
+    "mhpf": "b4_freq",
+    "mlpf": "b5_freq",
+    "mres": { "to": ["b4_q", "b5_q"], "map": "res" }
+  }
+}
