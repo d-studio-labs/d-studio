@@ -35,6 +35,21 @@ for (let slot = 1; slot <= table.slots.length; slot++) for (const c of table.con
 export const band = (slot, controls) => (p) =>
   Object.entries(controls).reduce((acc, [name, value]) => acc[`b${slot}_${name}`](value), p)
 
+/**
+ * A saved console setting (from `d-studio eq-match`, or any `{ b6_gain: -2, … }`), played
+ * `perCycle` times a cycle, so it holds from the first bar. Give it slots the track's own
+ * `master` lanes don't move.
+ *
+ * @example
+ * import eq from '../../mastering/eq-velvet.json' with { type: 'json' }
+ * preset(eq)
+ * @param {Record<string, number | string>} controls
+ * @param {number} [perCycle]
+ * @returns {Pattern}
+ */
+export const preset = (controls, perCycle = 1) =>
+  Object.entries(controls).reduce((p, [name, value]) => p[name](value), master(perCycle))
+
 // the older names, from the table's aliases: eqlow → b1_gain …
 /** Low shelf gain in dB (below `eqlowf`, default 120 Hz). */
 export const eqlow = createParam('eqlow')
