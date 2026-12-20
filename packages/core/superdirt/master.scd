@@ -1,6 +1,7 @@
 // Master bus + kick ducking. Loaded by startup.scd once SuperDirt is up.
 //
-// Every orbit → glue compressor → tape warmth → limiter (−1 dB) → speakers,
+// Every orbit → console (EQ + sweep filters) → glue compressor → tape warmth →
+// limiter (−1 dB) → speakers,
 // and a meter in this pane every 3 s while something plays:
 //   master  peak −7.2 dB · ≈ −15.8 LUFS            (· limiting 1.3 dB when it works)
 // LUFS here is an estimate (K-weighted, ~3 s average, no gating): close enough
@@ -12,6 +13,13 @@
 //   .duckattack(0.2)   seconds to come back      .duckonset(0)   seconds to go down
 //
 //   DIRT_METER=0 npm run dirt     no meter lines
+//
+// The console is an instrument: neutral until touched, played from a pattern or OSC.
+//   s("master").eqlow(-6)   a "master" event sets the console at its onset (lib/master.js)
+//   /dstudio/master key value …   the same, now, from anything that sends OSC
+//   eqlow eqmid eqhigh   dB, shelves and a peak          eqlowf (120) eqmidf (1500) eqhighf (5000)  Hz
+//   eqmidq (1)           mid bandwidth, octaves           mhpf (10) mlpf (20000)  sweep filters, Hz
+//   mres (0)             their resonance, 0–1             eqlag (0.1)  seconds to glide to a new value
 (
 var dirt = ~dirt, server = ~dirt.server;
 var n = dirt.numChannels, numOrbits = dirt.orbits.size;
@@ -20,10 +28,20 @@ var duckBus = Bus.audio(server, numOrbits);   // one duck amount per orbit, summ
 var ceiling = -1.dbamp;
 var parse = { |v| v.asString.split($ ).reject(_.isEmpty).collect(_.asFloat) };   // "3 5" or 3.0
 var peakPre = 0, peakPost = 0, loudness = -inf;
+var consoleControls = [\eqlow, \eqlowf, \eqmid, \eqmidf, \eqmidq, \eqhigh, \eqhighf, \mhpf, \mlpf, \mres, \eqlag];
 
-SynthDef(\dstudio_master, { |in, out = 0|
+SynthDef(\dstudio_master, { |in, out = 0, eqlow = 0, eqlowf = 120, eqmid = 0, eqmidf = 1500, eqmidq = 1,
+	eqhigh = 0, eqhighf = 5000, mhpf = 10, mlpf = 20000, mres = 0, eqlag = 0.1|
 	var sig = In.ar(in, n);
 	var pre, k, send = Impulse.kr(4), reset = Delay1.kr(send);   // reset after sending
+	var rq = 1 - (mres.clip(0, 1) * 0.95);
+	var lag = { |x| Lag.kr(x, eqlag) };
+	// console: shelves and a peak, then the sweep filters (resonant, RHPF/RLPF)
+	sig = BLowShelf.ar(sig, lag.(eqlowf).clip(20, 2000), 1, lag.(eqlow));
+	sig = BPeakEQ.ar(sig, lag.(eqmidf).clip(50, 12000), eqmidq.max(0.1), lag.(eqmid));
+	sig = BHiShelf.ar(sig, lag.(eqhighf).clip(500, 18000), 1, lag.(eqhigh));
+	sig = RHPF.ar(sig, lag.(mhpf).clip(10, 12000), rq);
+	sig = RLPF.ar(sig, lag.(mlpf).clip(200, 20000), rq);
 	// glue: 2:1 above −18 dB, 10 ms attack so the kick's hit gets through, 150 ms release
 	sig = Compander.ar(sig, Mix(sig) / n, -18.dbamp, 1, 0.5, 0.01, 0.15);
 	// tape warmth: unity for quiet signals, rounds off only the peaks
@@ -83,6 +101,19 @@ dirt.addModule('duck', { |dirtEvent|
 	}
 }, { ~duckorbit.notNil });
 
+// the console from a pattern: a "master" event sets the controls it carries, at its
+// onset, and plays nothing (a `play` function replaces SuperDirt's own synth start)
+dirt.soundLibrary.addSynth(\master, (play: {
+	var set = consoleControls.collect { |k| currentEnvironment[k] !? { |v| [k, v.asFloat] } }.reject(_.isNil).flatten;
+	if (set.notEmpty) { server.makeBundle(~latency, { topEnvironment[\dstudioMaster].performList(\set, set) }) };   // the event is the environment here: ~dstudioMaster would be its own key
+}));
+
+// ...or from OSC, now: /dstudio/master eqmid -3 mhpf 200
+OSCdef(\dstudioMasterSet, { |msg|
+	var set = msg[1..].clump(2).select { |kv| consoleControls.includes(kv[0].asSymbol) }.collect { |kv| [kv[0].asSymbol, kv[1].asFloat] }.flatten;
+	if (set.notEmpty) { ~dstudioMaster.performList(\set, set) };
+}, '/dstudio/master').permanent_(true);
+
 OSCdef(\dstudioMeter, { |msg|
 	peakPre = max(peakPre, msg[3]);
 	peakPost = max(peakPost, msg[4]);
@@ -104,5 +135,5 @@ if ("DIRT_METER".getenv != "0") {
 	}.fork(SystemClock);
 };
 
-"MASTER: glue · tape · limiter −1 dB · ducking (.duckorbit)".postln;
+"MASTER: console (EQ, sweep filters) · glue · tape · limiter −1 dB · ducking (.duckorbit)".postln;
 )
