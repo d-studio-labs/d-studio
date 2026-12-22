@@ -18,7 +18,6 @@ for (const n of names) {
   const f = `m_${n}.wav`
   if (peak(`${n}.wav`) >= -0.1) console.warn(`${n}: raw render is clipped`)
   const side = (hz) => { const flt = hz ? `highpass=f=${hz},` : ''; return +(rms(f, flt + SIDE) - rms(f, flt + MID)).toFixed(1) }
-  const sideDb = rms(f, SIDE)
   const mono = rms(f, MID) // mid = the mono fold-down (0.5L+0.5R)
   const b = await analyzeBands(f)
   const rel = Object.fromEntries(b.bands.map((x) => [x.name, +x.relative.toFixed(1)]))

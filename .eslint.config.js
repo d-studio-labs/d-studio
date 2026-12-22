@@ -22,7 +22,7 @@ export default [
     },
   },
   {
-    files: ['packages/core/engine/**/*.{js,mjs}', '.eslint.config.js'],
+    files: ['packages/core/engine/**/*.{js,mjs}', 'bench/**/*.mjs', '.eslint.config.js'],
     ignores: ['packages/core/engine/main.js', 'packages/core/engine/viz.js', 'packages/core/engine/spatial.js'],
     languageOptions: { globals: globals.node },
   },
