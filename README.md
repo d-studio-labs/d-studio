@@ -352,6 +352,7 @@ which needs nothing but Node.
 | `@d-studio-labs/core/fx`      | echo times, `evolvingFilter`, `dubSpace`, `dubChord`, delay & spring params           |
 | `@d-studio-labs/core/drums`   | `heartbeat(root)` — a dark kick tuned to the track's root                             |
 | `@d-studio-labs/core/space`   | ambisonic params: `space`, `sphere`, `width`, `roll`, `azim`, `spin`, `elev`, `glide` |
+| `@d-studio-labs/core/master`  | `master(n)`, `eqlow`/`eqmid`/`eqhigh`, `mhpf`, `mlpf`, `mres` — the console           |
 | `@d-studio-labs/core/midi`    | `midi(part)`, `cc(n)`, `knob(i)`, `around(i, low, high)`, `controls(parts, map)`      |
 
 A track is a folder with an `index.js` exporting `BPM`, optional `BARS`, and
@@ -364,7 +365,7 @@ pattern while `d-studio play` runs. See `examples/playground/tracks/velvet/index
 packages/core/
   engine/       the runtime: scheduling, MIDI in, OSC out, export, the CLI (cli.mjs)
   lib/          composition helpers tracks import (table above)
-  superdirt/    startup, master (glue/tape/limiter), space (ATK), spring, midi, record
+  superdirt/    startup, master (console, glue/tape/limiter), space (ATK), spring, midi, record
 packages/synths/
   d-modules.scd the shared filter-envelope SynthDef, loaded by core's startup.scd
 packages/create/

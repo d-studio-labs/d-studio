@@ -15,6 +15,7 @@
     "./drums": "./lib/drums.js",
     "./fx": "./lib/fx.js",
     "./space": "./lib/space.js",
+    "./master": "./lib/master.js",
     "./midi": "./lib/midi.js",
     "./register": "./engine/register.mjs",
     "./check": "./engine/check.mjs",

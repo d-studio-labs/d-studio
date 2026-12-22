@@ -16,6 +16,7 @@ const commands = {
   display: './display.mjs',
   'learn-reference': './learn-reference.mjs',
   master: './master.mjs',
+  'eq-match': './eq-match.mjs',
 }
 
 const SCLANG = process.env.SCLANG || '/Applications/SuperCollider.app/Contents/MacOS/sclang'

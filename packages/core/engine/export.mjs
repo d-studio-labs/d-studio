@@ -22,7 +22,7 @@ import { message, bundle, udp } from './osc.mjs'
 import { toDirt } from './dirt.mjs'
 import { loadTrack } from './track.mjs'
 import { PROJECT } from './project.mjs'
-import { loadReference, masterFile } from './mastering.mjs'
+import { loadReference, masterFile, measureLoudness, applyLoudnorm } from './mastering.mjs'
 
 miniAllStrings()
 
