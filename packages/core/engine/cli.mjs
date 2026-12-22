@@ -15,6 +15,7 @@ const commands = {
   test: './soundcheck.mjs',
   display: './display.mjs',
   'learn-reference': './learn-reference.mjs',
+  master: './master.mjs',
   'eq-match': './eq-match.mjs',
 }
 
