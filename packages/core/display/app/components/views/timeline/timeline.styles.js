@@ -27,7 +27,7 @@ const toolbar = style({
   borderBottom: '1px solid var(--line)',
 })
 const song = style({ display: 'flex', alignItems: 'baseline', gap: 18 })
-const brand = style({ fontWeight: 600, fontSize: 13 })
+const brand = style({ fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif', fontWeight: 700, fontSize: 13 })
 const dim = style({ color: 'var(--ink-dim)' })
 const clock = style({ display: 'flex', gap: 140, fontVariantNumeric: 'tabular-nums' })
 const tempo = style({ display: 'flex', gap: 24, justifyContent: 'flex-end' })
