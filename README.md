@@ -251,8 +251,10 @@ edge the view jumps to put it near the left, and it also follows a loop back to 
 follow off. A new track starts from the whole song.
 
 **Level meters.** With SuperDirt running, each part's header carries a thin level bar: the part's sound as measured
-on its orbit (the first orbit its events use), smoothed like the spatial legend's. Parts on one orbit share a meter.
-With no field arriving (`dirt` not running), the bars are not shown: nothing is guessed from the score.
+on its orbit, smoothed like the spatial legend's; a part on several orbits shows the loudest of them. The field is
+measured per orbit, so where another part plays on the same orbit, a part's meter is live only while it sounds itself
+(inside its clips, plus a bar's tail). With no field arriving (`dirt` not running), the bars are not shown: nothing is
+guessed from the score.
 
 ### The spatial view
 
