@@ -32,6 +32,7 @@ let snapshot = {
   track: null,
   bpm: null,
   key: null,
+  muted: null,
   parts: [],
   laneErrors: {},
   state: 'waiting',
@@ -75,7 +76,7 @@ async function hear(next) {
   engine = next
   heardAt = next?.sent ?? unixNow()
   if (!next) return
-  set({ bpm: next.bpm ?? null })
+  set({ bpm: next.bpm ?? null, muted: next.muted ?? null })
   if (next.track !== snapshot.track) await loadTrack(next.track)
 }
 

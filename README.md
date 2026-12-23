@@ -240,8 +240,9 @@ read-only. One row per part; a clip is a run of bars where the part has events (
 out of the break shows a gap), with its notes drawn inside as bars: pitched parts by pitch, sample parts one
 line per sample name. A song too wide for the screen shows each bar's pitch range instead of its notes. The playhead
 follows `d-studio play`, including a `--from`/`--to` loop (marked on the ruler). A part played only by the keys
-(`midi(p, { muted: true })`) is dimmed. The footer shows the bar as `bar.beat.16th`, the BPM, 4/4 and the
-track's `KEY`. A track with no `BARS` shows the playhead and 32 bars past it.
+(`midi(p, { muted: true })`) is dimmed and tagged `live keys`. A toolbar on top shows the song, the time, the
+position as `bar.beat.16th`, the BPM, 4/4 and the track's `KEY`. With more parts than fit (a row is at least 56 px)
+the rows scroll with the mouse wheel. A track with no `BARS` shows the playhead and 32 bars past it.
 
 ### The spatial view
 
