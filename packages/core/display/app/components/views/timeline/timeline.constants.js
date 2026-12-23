@@ -15,6 +15,7 @@ export const ZOOM = 1.6 // one zoom button press
 export const AHEAD = 32 // a track without BARS: bars shown past the playhead
 export const DENSE = 6 // under this many px a bar, draw each bar's pitch range instead of its notes
 export const STEP_MS = 8 // query time per frame while a song is being read
+export const METER_TAIL = 1 // bars a part's meter stays live after its last note, where its orbit is shared
 
 // clips are solid, as in a DAW; the first is the purple of the design
 export const CLIPS = ['#6f5bde', '#2f9bb5', '#d1783c', '#4f9d69', '#b5538f', '#9a8a2f', '#5a74d6', '#8a6f5a']
