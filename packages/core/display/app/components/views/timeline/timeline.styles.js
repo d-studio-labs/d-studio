@@ -1,8 +1,8 @@
 import { globalStyle, style } from '@vanilla-extract/css'
-import { BOTTOM, FOOT, HEAD, NAME_W, RULER, TOOLS, TOP } from './timeline.constants.js'
+import { BOTTOM, FOOT, NAME_W, RULER, TOOLS, TOP } from './timeline.constants.js'
 
 // the text and the bands over the timeline canvas, in the same grid cell; it takes no clicks. The
-// bands are opaque, so rows scrolled under the toolbar, the ruler or the foot do not show.
+// bands are opaque, so rows scrolled under the ruler or the foot do not show.
 const root = style({
   gridArea: 'view',
   position: 'relative',
@@ -15,51 +15,10 @@ const root = style({
 /** @type {import('@vanilla-extract/css').StyleRule} */
 const band = { position: 'absolute', left: 0, right: 0 }
 
-const toolbar = style({
-  ...band,
-  top: 0,
-  height: HEAD,
-  display: 'grid',
-  gridTemplateColumns: '1fr auto 1fr',
-  alignItems: 'center',
-  padding: '0 18px',
-  background: 'var(--panel)',
-  borderBottom: '1px solid var(--line)',
-})
-const song = style({ display: 'flex', alignItems: 'baseline', gap: 18 })
-const brand = style({ fontFamily: 'var(--sans)', fontWeight: 700, fontSize: 13 })
-const dim = style({ color: 'var(--ink-dim)' })
 const mono = { fontFamily: 'var(--mono)' }
-const clock = style({ ...mono, display: 'flex', gap: 140, fontVariantNumeric: 'tabular-nums' })
-// the transport sits left of the clock without moving it off the middle
-const center = style({ position: 'relative' })
-const transport = style({
-  position: 'absolute',
-  right: '100%',
-  top: '50%',
-  marginRight: 40,
-  transform: 'translateY(-50%)',
-  display: 'grid',
-  placeItems: 'center',
-  width: 28,
-  height: 28,
-  padding: 0,
-  color: 'var(--ink)',
-  background: 'transparent',
-  border: '1px solid var(--line)',
-  borderRadius: '50%',
-  cursor: 'pointer',
-  pointerEvents: 'auto',
-  selectors: {
-    '&:hover:not(:disabled)': { color: 'var(--accent)' },
-    '&:disabled': { opacity: 0.35, cursor: 'default' },
-  },
-})
-globalStyle(`${transport} svg`, { fill: 'currentColor' })
-const tempo = style({ ...mono, display: 'flex', gap: 24, justifyContent: 'flex-end' })
 
 // the bar numbers, each with a tick under it
-const ruler = style({ ...band, ...mono, top: HEAD, height: RULER, background: 'var(--bg)', overflow: 'hidden' })
+const ruler = style({ ...band, ...mono, top: 0, height: RULER, background: 'var(--bg)', overflow: 'hidden' })
 globalStyle(`${ruler} > span`, {
   position: 'absolute',
   left: 0,
@@ -168,7 +127,7 @@ const error = style({ color: 'var(--error)', fontSize: 11, whiteSpace: 'normal' 
 const marker = {
   position: 'absolute',
   left: 0,
-  top: HEAD + 3,
+  top: 3,
   width: 9,
   height: 11,
   background: '#3f7cff',
@@ -180,7 +139,7 @@ const loopTo = style({ ...marker, clipPath: 'polygon(0 0, 100% 0, 100% 100%)' })
 const playhead = style({
   position: 'absolute',
   left: 0,
-  top: HEAD + 4,
+  top: 4,
   bottom: BOTTOM,
   width: 1.5,
   background: '#fff',
@@ -234,14 +193,6 @@ export default {
   tools,
   tool,
   root,
-  toolbar,
-  song,
-  brand,
-  dim,
-  clock,
-  center,
-  transport,
-  tempo,
   ruler,
   foot,
   titles,

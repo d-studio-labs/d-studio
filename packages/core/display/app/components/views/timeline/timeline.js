@@ -2,7 +2,7 @@
 // Clips are the bars where a part sounds; its notes are drawn inside them. Fit to width, or zoomed
 // to a stretch of the song that scrolls and can follow the playhead. The clips,
 // notes, grid and the dimming outside a loop are quads in one draw call, rebuilt only when
-// something they show changes. The text (toolbar, track headers, rulers, clip names), the loop
+// something they show changes. The text (track headers, rulers, clip names), the loop
 // markers and the playhead are DOM (timeline-overlay.js), placed with the same constants.
 import { createLevels } from '../../../../../engine/levels.js'
 import { mmss, position } from '../../../../../engine/time.js'
