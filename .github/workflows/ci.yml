@@ -22,6 +22,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run format:check
+      - run: npm run lint --workspace packages/core
+      - run: npm run typecheck --workspace packages/core
       # audio-free sanity check: parses every track in the example project
       # through the real engine (no SuperCollider/SuperDirt needed)
       - run: npm run check --workspace examples/playground

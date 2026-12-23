@@ -23,9 +23,8 @@
     "./export": "./engine/export.mjs",
     "./samples": "./engine/samples.mjs",
     "./ping": "./engine/ping.mjs",
-    "./main": "./engine/main.js",
     "./vite-plugin": "./engine/vite-plugin.js",
-    "./spike": "./engine/spike/spike.js"
+    "./app": "./display/app/index.js"
   },
   "dependencies": {
     "@d-studio-labs/synths": "*",
@@ -39,5 +38,16 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "vite": "^7.0.0"
+  },
+  "scripts": {
+    "lint": "cd display && eslint .",
+    "typecheck": "tsc -p display/tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "typescript": "^7.1.2"
   }
 }
