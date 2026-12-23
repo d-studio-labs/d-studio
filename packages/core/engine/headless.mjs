@@ -3,6 +3,7 @@
 // whichever track folder sorts first alphabetically.
 // Saves hot-swap the pattern; events go out LATENCY ahead (DIRT_LATENCY=0.3 to override).
 // `--from 96 --to 128` loops just those bars (from inclusive, to exclusive).
+// `--paused` boots without playing: the display's play button starts it, its pause button holds it.
 // MIDI keys play through the part a track wraps in midi(), knobs feed cc() (lib/midi.js).
 import { Cyclist, stack, silence, setTime } from '@strudel/core'
 import { miniAllStrings } from '@strudel/mini'
@@ -13,7 +14,7 @@ import { message, bundle, udp } from './osc.mjs'
 import { toDirt } from './dirt.mjs'
 import { listen } from './midi.mjs'
 import { KNOBS, controller } from '../lib/midi.js'
-import { mmss, songTime } from './time.js'
+import { mmss, songBar, songTime } from './time.js'
 import { loadTrack } from './track.mjs'
 import { PROJECT } from './project.mjs'
 
@@ -26,9 +27,13 @@ const TRACKS = new URL('tracks/', PROJECT)
 const args = process.argv.slice(2)
 const flags = {}
 const positional = []
+// flags that stand alone; every other --flag takes the next argument as its value
+const SWITCHES = new Set(['paused'])
 for (let i = 0; i < args.length; i++) {
-  if (args[i].startsWith('--')) flags[args[i].slice(2)] = args[++i]
-  else positional.push(args[i])
+  if (args[i].startsWith('--')) {
+    const name = args[i].slice(2)
+    flags[name] = SWITCHES.has(name) ? true : args[++i]
+  } else positional.push(args[i])
 }
 
 // the bars to loop, or null for the whole song
@@ -56,9 +61,12 @@ const toUnix = (t) => performance.timeOrigin / 1000 + t
 const clock = () => new Date().toLocaleTimeString([], { hour12: false })
 
 // ── The display (`npm run dev`): which cycle sounds at which unix time, once a second ──
-const DISPLAY = `${process.env.STUDIO_URL ?? 'http://localhost:5173'}/__engine`
-// `loop`: the looped bars (the scheduler counts from 0 while the song plays them); `muted`: the part only the keys play
-const display = { track: trackName, bpm: null, bars: null, loop, muted: null, playing: false, anchor: null }
+const STUDIO = process.env.STUDIO_URL ?? 'http://localhost:5173'
+const DISPLAY = `${STUDIO}/__engine`
+const CONTROL = `${STUDIO}/__control`
+// `loop`: the looped bars (the scheduler counts from 0 while the song plays them); `muted`: the part only the keys play;
+// `held`: while stopped, the scheduler cycle the song stands on (the page holds the playhead there)
+const display = { track: trackName, bpm: null, bars: null, loop, muted: null, playing: false, anchor: null, held: null }
 const show = () =>
   fetch(DISPLAY, {
     method: 'POST',
@@ -134,6 +142,48 @@ const scheduler = new Cyclist({
   onError: (e) => console.error(e),
 })
 setTime(() => scheduler.now())
+
+// ── Transport: the display's play and pause buttons, and --paused ──
+// scheduler.now() reads 0 while stopped and stop() zeroes lastEnd, so the position is kept here and put
+// back before start(). lastEnd is the cycle the last tick queried up to: every event before it is
+// already sent, so a resume from there repeats nothing and skips nothing. scheduler.pause() is no help:
+// it stops the ticks, but the clock keeps counting, and the song resumes where it would have been.
+// lastEnd is not documented @strudel/core API, so packages/core pins the version: after an upgrade, check a
+// pause and a resume against the timetags of the OSC bundles before trusting them.
+let held = 0
+// the cycle you hear now, or the one the song is held on while stopped
+const heard = () => (scheduler.started ? scheduler.now() - LATENCY * scheduler.cps : held)
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const heldAt = () => songTime(songBar(held, loop), scheduler.cps, display.bars ?? undefined)
+
+const pause = () => {
+  if (!scheduler.started) return
+  held = scheduler.lastEnd
+  scheduler.stop()
+  report()
+  stats.events = 0
+  display.playing = false
+  display.anchor = null
+  display.held = held
+  show()
+  console.log(`⏸ ${clock()} paused at ${heldAt()}`)
+}
+
+const resume = async () => {
+  if (scheduler.started) return
+  const tick = scheduler.lastTick
+  scheduler.lastEnd = held
+  stats.anchored = false
+  await scheduler.start()
+  // the first tick fixes which cycle sounds when (its begin sounds at its phase + latency): tell the page now,
+  // not at the first event, which a rest can put bars away
+  for (let i = 0; i < 50 && scheduler.lastTick === tick; i++) await sleep(10)
+  display.anchor = { cycle: scheduler.lastBegin, at: toUnix(scheduler.lastTick + LATENCY), cps: scheduler.cps }
+  display.playing = true
+  display.held = null
+  show()
+  console.log(`▶ ${clock()} playing from ${heldAt()}`)
+}
 
 const apply = ({ pattern, keys, instruments, bpm, bars, muted }) => {
   display.bpm = bpm
@@ -230,7 +280,7 @@ const keyDown = (key, velocity) => {
   console.log(`MIDI key ${noteName(key)} (${key})  velocity ${velocity}${keys.name ? ` → ${keys.name}` : ''}`)
   // the bar you hear: the scheduler's clock runs LATENCY ahead
   const cps = scheduler.cps
-  const hap = nearest(keys.pattern, scheduler.now() - LATENCY * cps)
+  const hap = nearest(keys.pattern, heard())
   if (!hap) return
   // the key fades out as the part's notes do (the pad's long release), else midi()'s
   const params = { ...keyParams(hap, velocity, cps), midinote: key, sustain: keys.hold }
@@ -288,7 +338,7 @@ const SPACE = [
 let playing = silence
 const space = () => {
   const cps = scheduler.cps
-  const at = scheduler.now() - LATENCY * cps
+  const at = heard()
   const closest = new Map()
   // a muted part isn't playing, but its keys are: its orbit follows the knobs too
   const muted = midiStore.keys?.muted ? midiStore.keys.pattern.queryArc(at - 1, at + 1) : []
@@ -380,16 +430,19 @@ const closeMidi = listen({
 try {
   const track = await load()
   await apply(track)
-  await scheduler.start()
-  display.playing = true
+  if (!flags.paused) {
+    await scheduler.start()
+    display.playing = true
+  } else display.held = held
   show()
   const length = track.bars ? ` · ${mmss(track.bars / (track.bpm / 240))} (${track.bars} bars)` : ''
   const looping = loop ? ` · looping bars ${loop.from}–${loop.to}` : ''
   const pages = Object.entries(track.instruments).map(([page, { name }]) => `${page} ${name}`)
   const keys = pages.length ? ` · keys by page: ${pages.join(' · ')}` : track.keys ? ' · keys: midi()' : ''
   const muted = track.muted ? ` · ${track.muted}: the keys only` : ''
+  const waiting = flags.paused ? ' · paused: press play in the display' : ''
   console.log(
-    `▶ ${trackName} · ${track.bpm} BPM${length}${looping} · ${LATENCY * 1000} ms latency · lanes: ${track.lanes.join(' ')}${keys}${muted}`,
+    `${flags.paused ? '⏸' : '▶'} ${trackName} · ${track.bpm} BPM${length}${looping} · ${LATENCY * 1000} ms latency · lanes: ${track.lanes.join(' ')}${keys}${muted}${waiting}`,
   )
 } catch (err) {
   console.error(`✗ ${trackName}: ${err.message}`)
@@ -417,6 +470,29 @@ for (const dir of [TRACKS, new URL('lib/', ROOT)]) {
   watch(dir, { recursive: true }, (_event, file) => file?.endsWith('.js') && reload())
 }
 
+// ── Commands from the display's buttons: asked for every 150 ms, at the dev server the clock goes to ──
+const COMMANDS = { play: resume, pause }
+let asking = false
+const ask = async () => {
+  if (asking) return
+  asking = true
+  try {
+    const batch = await fetch(CONTROL, { headers: { 'x-d-studio': '1' }, signal: AbortSignal.timeout(500) })
+      .then((res) => (res.ok ? res.json() : []))
+      .catch(() => [])
+    for (const { command } of batch) {
+      try {
+        await COMMANDS[command]?.()
+      } catch (err) {
+        console.error(`✗ ${clock()} ${command}: ${err.message}`)
+      }
+    }
+  } finally {
+    asking = false
+  }
+}
+const commands = setInterval(ask, 150)
+
 process.on('SIGINT', async () => {
   // nothing left ringing for hold seconds after the engine is gone
   ;[...down.values(), ...pedal.held].forEach(noteOff)
@@ -425,6 +501,7 @@ process.on('SIGINT', async () => {
   report()
   dirt.close()
   clearInterval(heartbeat)
+  clearInterval(commands)
   display.playing = false
   await show()
   process.exit(0)

@@ -13,6 +13,7 @@
  * @property {string | null} [muted] the part only the keys play
  * @property {boolean} playing
  * @property {{ cycle: number, at: number, cps: number } | null} anchor which cycle sounds at which unix time
+ * @property {number | null} [held] while stopped, the scheduler cycle the song stands on: the playhead stays there
  * @property {number} [sent] unix seconds
  *
  * Low-rate state: what React re-renders on. The clock and the field are not in here.

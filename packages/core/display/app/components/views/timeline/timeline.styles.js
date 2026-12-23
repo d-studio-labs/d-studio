@@ -31,6 +31,31 @@ const brand = style({ fontFamily: 'var(--sans)', fontWeight: 700, fontSize: 13 }
 const dim = style({ color: 'var(--ink-dim)' })
 const mono = { fontFamily: 'var(--mono)' }
 const clock = style({ ...mono, display: 'flex', gap: 140, fontVariantNumeric: 'tabular-nums' })
+// the transport sits left of the clock without moving it off the middle
+const center = style({ position: 'relative' })
+const transport = style({
+  position: 'absolute',
+  right: '100%',
+  top: '50%',
+  marginRight: 40,
+  transform: 'translateY(-50%)',
+  display: 'grid',
+  placeItems: 'center',
+  width: 28,
+  height: 28,
+  padding: 0,
+  color: 'var(--ink)',
+  background: 'transparent',
+  border: '1px solid var(--line)',
+  borderRadius: '50%',
+  cursor: 'pointer',
+  pointerEvents: 'auto',
+  selectors: {
+    '&:hover:not(:disabled)': { color: 'var(--accent)' },
+    '&:disabled': { opacity: 0.35, cursor: 'default' },
+  },
+})
+globalStyle(`${transport} svg`, { fill: 'currentColor' })
 const tempo = style({ ...mono, display: 'flex', gap: 24, justifyContent: 'flex-end' })
 
 // the bar numbers, each with a tick under it
@@ -214,6 +239,8 @@ export default {
   brand,
   dim,
   clock,
+  center,
+  transport,
   tempo,
   ruler,
   foot,

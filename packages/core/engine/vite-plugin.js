@@ -1,5 +1,6 @@
 // ── Dev-server side of the display: relays `npm run play`'s clock to the page
-// (POST /__engine from headless.mjs, GET for a page that opens mid-song) and hot-swaps every index.js
+// (POST /__engine from headless.mjs, GET for a page that opens mid-song), the page's transport commands to
+// `play` (POST /__control from the page, GET from headless.mjs), and hot-swaps every index.js
 
 import { readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -9,6 +10,13 @@ import { decode } from './osc.mjs'
 const TRACK_ENTRY = /\/tracks\/([^/]+)\/index\.js$/
 const VIRTUAL_TRACKS = 'virtual:d-studio-tracks'
 const RESOLVED_VIRTUAL_TRACKS = '\0' + VIRTUAL_TRACKS
+
+// what the page may ask `play` to do
+const COMMANDS = new Set(['play', 'pause'])
+const CONTROL_HEADER = 'x-d-studio'
+// a command nobody picked up in this long (no `play` running) is dropped, not carried out much later
+const COMMAND_TTL_MS = 2000
+const QUEUE_MAX = 16
 
 /**
  * The d-studio Vite plugin: the engine's clock for the display, hot-swap for every index.js,
@@ -20,6 +28,8 @@ const RESOLVED_VIRTUAL_TRACKS = '\0' + VIRTUAL_TRACKS
  */
 export function studio({ projectDir = process.cwd() } = {}) {
   let last = null
+  /** @type {{ command: string, at: number }[]} */
+  let queue = []
 
   return {
     name: 'dub-studio',
@@ -50,6 +60,46 @@ export function studio({ projectDir = process.cwd() } = {}) {
       })
       sock.bind(port, '127.0.0.1')
       server.httpServer?.on('close', () => sock.close())
+
+      // The transport: the page POSTs a command, `play` GETs what is waiting (every 150 ms). Both carry a custom
+      // header, which a browser only sends cross-origin after a preflight this server does not approve, and a
+      // request from a page on another origin (another localhost port included, which Vite's own CORS lets through) is refused.
+      server.middlewares.use('/__control', (req, res) => {
+        const origin = req.headers.origin
+        const ownOrigin = !origin || (URL.canParse(origin) && new URL(origin).host === req.headers.host)
+        if (!req.headers[CONTROL_HEADER] || !ownOrigin) {
+          res.statusCode = 403
+          return res.end(`needs the ${CONTROL_HEADER} header, from this page\n`)
+        }
+        if (req.method === 'GET') {
+          const fresh = queue.filter((c) => Date.now() - c.at < COMMAND_TTL_MS).map(({ command }) => ({ command }))
+          queue = []
+          res.setHeader('content-type', 'application/json')
+          return res.end(JSON.stringify(fresh))
+        }
+        if (req.method !== 'POST') {
+          res.statusCode = 405
+          return res.end()
+        }
+        let body = ''
+        req.on('data', (chunk) => (body += chunk))
+        req.on('end', () => {
+          let command
+          try {
+            command = JSON.parse(body).command
+          } catch {
+            res.statusCode = 400
+            return res.end('expected JSON\n')
+          }
+          if (!COMMANDS.has(command)) {
+            res.statusCode = 400
+            return res.end(`command: one of ${[...COMMANDS].join(', ')}\n`)
+          }
+          queue = [...queue, { command, at: Date.now() }].slice(-QUEUE_MAX)
+          res.statusCode = 204
+          res.end()
+        })
+      })
 
       server.middlewares.use('/__engine', (req, res) => {
         if (req.method !== 'POST') {
