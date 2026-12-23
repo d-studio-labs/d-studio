@@ -7,6 +7,7 @@ const root = style({
   overflow: 'hidden',
   pointerEvents: 'none',
   fontSize: 12,
+  fontFamily: 'var(--mono)',
 })
 
 const views = style({

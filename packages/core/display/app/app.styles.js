@@ -11,6 +11,8 @@ globalStyle(':root', {
     '--ink-dim': '#7d7a70',
     '--accent': '#f0a14a',
     '--error': '#ff6b5a',
+    '--sans': '"Helvetica Neue", Helvetica, Arial, sans-serif',
+    '--mono': 'ui-monospace, SFMono-Regular, Menlo, monospace',
     '--lanes': '#c98a45, #4fc3c9, #8fa66a, #b97fbf, #d6c27a, #6f8fd6, #9aa6a6',
   },
 })
@@ -23,10 +25,11 @@ globalStyle('html, body', {
   background: 'var(--bg)',
   color: 'var(--ink)',
 })
+// names and labels are in Helvetica Neue; the technical data (times, positions, bars, tempo, key) in --mono
 // the spatial view's legend and buttons position themselves against the page
 globalStyle('body', {
   position: 'relative',
-  font: '13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace',
+  font: '13px/1.5 var(--sans)',
 })
 globalStyle('#root', { height: '100%' })
 
