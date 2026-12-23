@@ -117,6 +117,24 @@ const name = style({
   overflow: 'hidden',
   textOverflow: 'ellipsis',
 })
+// the part's level, from the measured field: the view sets the fill's width and shows it when a field arrives
+const meter = style({
+  position: 'absolute',
+  left: 36,
+  right: 12,
+  bottom: 8,
+  height: 3,
+  borderRadius: 2,
+  background: 'var(--line)',
+  overflow: 'hidden',
+})
+globalStyle(`${meter} > i`, {
+  display: 'block',
+  height: '100%',
+  transformOrigin: '0 50%',
+  transform: 'scaleX(0)',
+  willChange: 'transform',
+})
 const tag = style({ color: 'var(--ink-dim)', fontSize: 11 })
 const error = style({ color: 'var(--error)', fontSize: 11, whiteSpace: 'normal' })
 
@@ -206,6 +224,7 @@ export default {
   stripe,
   index,
   name,
+  meter,
   tag,
   error,
   loopFrom,

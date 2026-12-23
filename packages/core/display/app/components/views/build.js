@@ -38,6 +38,7 @@ const make = {
           lanes: s.lanes,
           track: store.getSnapshot().track,
           now: s.now,
+          field: store.field(),
           bars: store.meta().bars ?? engine?.bars ?? null,
           cps: store.cps(),
           loop: engine?.loop ?? null,
