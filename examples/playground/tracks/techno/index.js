@@ -14,6 +14,7 @@ import { master, band } from '@d-studio-labs/core/master'
 import { env } from './song.js'
 
 export { BARS, BPM } from './song.js'
+export const KEY = 'F min'
 
 // the console played over the whole mix (superdirt/master.scd), one move a section.
 // It is a row of band slots; slot 3 is the high shelf, 4 the high-pass, 5 the low-pass:

@@ -2,7 +2,7 @@
 // No audio and no controls here: SuperDirt plays, this page follows its clock.
 import './boot.js'
 import { createViz } from './viz.js'
-import { songTime } from './time.js'
+import { songBar, songTime } from './time.js'
 // the project's tracks/ (engine/vite-plugin.js's virtual module — this page
 // lives in the package, not next to the project's tracks/, so a plain
 // import.meta.glob can't see them)
@@ -13,6 +13,7 @@ const status = {
   track: $('#track'),
   state: $('#state'),
   bpm: $('#bpm'),
+  key: $('#key'),
   bar: $('#bar'),
   time: $('#time'),
   msg: $('#msg'),
@@ -25,20 +26,22 @@ let heardAt = 0
 const unixNow = () => (performance.timeOrigin + performance.now()) / 1000
 const alive = () => engine && unixNow() - heardAt < 3
 
+// the song bar (the scheduler counts from 0, a looped play --from/--to plays bars from..to)
 function now() {
   const a = engine?.anchor
   if (!alive() || !engine.playing || !a) return 0
-  return a.cycle + (unixNow() - a.at) * a.cps
+  return songBar(a.cycle + (unixNow() - a.at) * a.cps, engine.loop)
 }
 
 let trackName = null
 let lanes = []
+let meta = { bars: null, key: null } // the track's own BARS and KEY
 
 async function hear(next) {
   engine = next
   heardAt = next?.sent ?? unixNow()
   if (!next) return
-  status.bpm.textContent = next.bpm ? `${next.bpm} BPM` : ''
+  status.bpm.textContent = next.bpm ? `${next.bpm} BPM · 4/4` : ''
   if (next.track !== trackName) await loadTrack(next.track)
 }
 
@@ -64,6 +67,8 @@ function apply(mod, source) {
     const next = Object.entries(mod.parts ?? {}).filter(([, p]) => p)
     next.forEach(([, p]) => p.queryArc(0, 1))
     lanes = next
+    meta = { bars: mod.BARS ?? null, key: mod.KEY ?? null }
+    status.key.textContent = meta.key ?? ''
     say(source === 'hmr' ? `updated ${clock()}` : `${trackName} loaded`, 'ok')
   } catch (err) {
     say(`${err.message} — showing the last good version`, 'error')
@@ -122,7 +127,7 @@ const views = {
 
 // ── Modes: lanes (the punchcard) and spatial (the sound field round the listener) ──
 // Only the shown view runs its frame loop. The spatial view (and ogl) load on first use.
-const canvases = { lanes: $('#lanes'), spatial: $('#spatial') }
+const canvases = { lanes: $('#lanes'), spatial: $('#spatial'), timeline: $('#timeline') }
 const tabs = [...document.querySelectorAll('nav button')]
 let mode = null
 
@@ -138,6 +143,27 @@ async function show(next) {
       return { ...s, cps, field: fieldNow() }
     })
   }
+  if (next === 'timeline' && !views.timeline) {
+    const { createTimeline } = await import('./timeline.js')
+    views.timeline ??= createTimeline(canvases.timeline, () => {
+      const s = tick()
+      const cps = engine?.anchor?.cps ?? (engine?.bpm ? engine.bpm / 240 : 0)
+      return {
+        lanes: s.lanes,
+        track: trackName,
+        title: trackName ?? '',
+        time: status.time.textContent,
+        bpm: engine?.bpm ?? null,
+        key: meta.key,
+        now: s.now,
+        bars: meta.bars ?? engine?.bars ?? null,
+        cps,
+        loop: alive() ? (engine.loop ?? null) : null,
+        muted: alive() ? (engine.muted ?? null) : null,
+        onPosition: (pos) => status.bar.textContent !== pos && (status.bar.textContent = pos),
+      }
+    })
+  }
   views[mode]?.stop()
   mode = next
   for (const [name, canvas] of Object.entries(canvases)) canvas.hidden = name !== next
@@ -151,8 +177,9 @@ addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return
   if (e.key === '1') show('lanes')
   if (e.key === '2') show('spatial')
+  if (e.key === '3') show('timeline')
 })
-show(location.hash === '#spatial' ? 'spatial' : 'lanes')
+show(['#spatial', '#timeline'].includes(location.hash) ? location.hash.slice(1) : 'lanes')
 
 if (import.meta.hot) {
   import.meta.hot.on('studio:engine', hear)

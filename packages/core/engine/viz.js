@@ -7,7 +7,7 @@ const LOOKAHEAD = 2
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
 // a vertical position key for each event: pitch for notes, name for samples
-function keyOf(value) {
+export function keyOf(value) {
   if (value == null || typeof value !== 'object') return String(value)
   const n = value.note ?? value.n
   if (typeof n === 'number') return n

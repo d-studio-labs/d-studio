@@ -39,7 +39,8 @@
         grid-template-areas: 'lanes' 'status';
       }
       #lanes,
-      #spatial {
+      #spatial,
+      #timeline {
         grid-area: lanes;
         width: 100%;
         height: 100%;
@@ -64,6 +65,9 @@
       nav button[aria-selected='true'] {
         color: var(--accent);
         border-color: var(--line);
+      }
+      #timeline {
+        cursor: default;
       }
       #legend {
         position: absolute;
@@ -176,16 +180,19 @@
   <body>
     <canvas id="lanes"></canvas>
     <canvas id="spatial" hidden></canvas>
+    <canvas id="timeline" hidden></canvas>
     <footer>
       <nav role="tablist">
         <button role="tab" data-mode="lanes" aria-selected="true" title="key 1">lanes</button>
         <button role="tab" data-mode="spatial" aria-selected="false" title="key 2">spatial</button>
+        <button role="tab" data-mode="timeline" aria-selected="false" title="key 3">timeline</button>
       </nav>
       <span id="track"></span>
       <span id="state">○ waiting for d-studio play</span>
       <span id="time"></span>
       <span id="bar">bar 1 · 1/4</span>
       <span id="bpm"></span>
+      <span id="key"></span>
       <span id="msg"></span>
     </footer>
     <script type="module">
