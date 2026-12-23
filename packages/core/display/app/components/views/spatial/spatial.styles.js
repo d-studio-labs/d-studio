@@ -2,7 +2,7 @@ import { style } from '@vanilla-extract/css'
 
 // over the spatial canvas, in the same grid cell; only the buttons and the legend take the pointer
 const root = style({
-  gridArea: 'lanes',
+  gridArea: 'view',
   position: 'relative',
   overflow: 'hidden',
   pointerEvents: 'none',

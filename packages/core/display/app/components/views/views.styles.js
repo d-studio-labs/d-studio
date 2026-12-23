@@ -1,7 +1,7 @@
 import { style } from '@vanilla-extract/css'
 
 const canvas = style({
-  gridArea: 'lanes',
+  gridArea: 'view',
   width: '100%',
   height: '100%',
   minHeight: 0,

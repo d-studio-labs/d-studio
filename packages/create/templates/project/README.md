@@ -21,7 +21,7 @@ hot-swaps while `play` keeps running, the clock never stops.
 npm run check -- velvet           # parses every part, prints events — no audio needed
 npm run export -- velvet          # renders to exports/velvet.wav
 npm run test -- velvet --from 32  # flags any part that's effectively silent
-npm run display                   # lanes + playhead in the browser
+npm run display                   # timeline and spatial views in the browser
 ```
 
 ## Two starter tracks

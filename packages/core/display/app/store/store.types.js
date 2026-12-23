@@ -1,5 +1,5 @@
 /**
- * @typedef {'lanes' | 'spatial' | 'timeline'} Mode
+ * @typedef {'timeline' | 'spatial'} Mode
  *
  * A Strudel pattern, as far as the display uses it.
  * @typedef {{ queryArc: (begin: number, end: number) => any[] }} Pattern
@@ -23,7 +23,7 @@
  * @property {string | null} key the track's KEY export
  * @property {string | null} muted the part only the keys play (the engine's word)
  * @property {string[]} parts the track's parts, by name
- * @property {Record<string, string>} laneErrors a part whose pattern throws when queried, by name
+ * @property {Record<string, string>} partErrors a part whose pattern throws when queried, by name
  * @property {'waiting' | 'stopped' | 'playing'} state
  * @property {{ text: string, kind: 'ok' | 'error' }} message
  *
@@ -33,4 +33,4 @@
  * @property {number} now the song bar
  * @property {boolean} playing
  */
-export const MODES = /** @type {const} */ (['lanes', 'spatial', 'timeline'])
+export const MODES = /** @type {const} */ (['timeline', 'spatial'])

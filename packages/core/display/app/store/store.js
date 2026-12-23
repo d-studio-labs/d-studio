@@ -24,7 +24,7 @@ let meta = { bars: /** @type {number | null} */ (null), key: /** @type {string |
 let field = null
 
 /** @param {string} hash @returns {Mode} */
-const modeFrom = (hash) => /** @type {Mode} */ (MODES.find((m) => hash === `#${m}`) ?? 'lanes')
+const modeFrom = (hash) => /** @type {Mode} */ (MODES.find((m) => hash === `#${m}`) ?? 'timeline')
 
 /** @type {Snapshot} */
 let snapshot = {
@@ -34,7 +34,7 @@ let snapshot = {
   key: null,
   muted: null,
   parts: [],
-  laneErrors: {},
+  partErrors: {},
   state: 'waiting',
   message: { text: '', kind: 'ok' },
 }
@@ -99,7 +99,7 @@ function apply(mod, source) {
     const next = Object.entries(mod.parts ?? {}).filter(([, p]) => p)
     next.forEach(([, p]) => p.queryArc(0, 1))
     lanes = next
-    set({ laneErrors: {} })
+    set({ partErrors: {} })
     meta = { bars: mod.BARS ?? null, key: mod.KEY ?? null }
     set({
       key: meta.key,
@@ -146,7 +146,7 @@ export const store = {
   /** @param {Mode} next */
   setMode(next) {
     if (!MODES.includes(next) || next === snapshot.mode) return
-    history.replaceState(null, '', next === 'lanes' ? location.pathname : `#${next}`)
+    history.replaceState(null, '', next === 'timeline' ? location.pathname : `#${next}`)
     set({ mode: next })
   },
 
@@ -161,10 +161,10 @@ export const store = {
    * A part whose pattern throws is named, with the reason; null once it works again.
    * @param {string} name @param {string | null} error
    */
-  setLaneError(name, error) {
-    const { [name]: was, ...rest } = snapshot.laneErrors
+  setPartError(name, error) {
+    const { [name]: was, ...rest } = snapshot.partErrors
     if (was === (error ?? undefined)) return
-    set({ laneErrors: error === null ? rest : { ...rest, [name]: error } })
+    set({ partErrors: error === null ? rest : { ...rest, [name]: error } })
   },
   /** @param {string} bar */
   setBar: (bar) => setReadout({ bar }),

@@ -19,12 +19,3 @@ export function parseColor(css) {
  * @returns {[number, number, number]}
  */
 export const cssColor = (name) => parseColor(getComputedStyle(document.documentElement).getPropertyValue(name))
-
-/**
- * A comma-separated list of colours in a custom property, e.g. `--lanes`.
- *
- * @param {string} name
- * @returns {[number, number, number][]}
- */
-export const cssColors = (name) =>
-  getComputedStyle(document.documentElement).getPropertyValue(name).split(',').map(parseColor)
