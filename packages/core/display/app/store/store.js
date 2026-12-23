@@ -189,3 +189,7 @@ export const store = {
   /** The running track's BARS and KEY. */
   meta: () => meta,
 }
+
+// this module holds live state (a socket, a scene, one instance the rest share): an edit to it, or to
+// what it imports, reloads the page instead of patching a second copy in beside the first
+if (import.meta.hot) import.meta.hot.accept(() => location.reload())
