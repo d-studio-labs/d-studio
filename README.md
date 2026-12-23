@@ -230,12 +230,22 @@ under [The CLI](#the-cli) below, scoped to this one project):
 npm run check                     # parses every part, prints events — no audio needed
 npm run export -- velvet          # renders to exports/velvet.wav
 npm run test -- velvet --from 32  # flags any part that's effectively silent
-npm run display                   # lanes + playhead in the browser; keys 1 lanes, 2 spatial (the sphere)
+npm run display                   # lanes + playhead in the browser; keys 1 lanes, 2 spatial (the sphere), 3 timeline
 ```
+
+### The timeline view
+
+`npm run display` has a third tab, **timeline** (key `3`, or `#timeline` in the URL): the whole song on one screen,
+read-only. One row per part; a clip is a run of bars where the part has events (so a part that `during()` keeps
+out of the break shows a gap), with its notes drawn inside as bars: pitched parts by pitch, sample parts one
+line per sample name. A song too wide for the screen shows each bar's pitch range instead of its notes. The playhead
+follows `d-studio play`, including a `--from`/`--to` loop (marked on the ruler). A part played only by the keys
+(`midi(p, { muted: true })`) is dimmed. The footer shows the bar as `bar.beat.16th`, the BPM, 4/4 and the
+track's `KEY`. A track with no `BARS` shows the playhead and 32 bars past it.
 
 ### The spatial view
 
-`npm run display` has two tabs, **lanes** (the punchcard) and **spatial** (keys `1` and `2`): the sound field
+`npm run display` has the **lanes** (the punchcard) and **spatial** tabs (keys `1` and `2`): the sound field
 round the listener, as a cloud of points. Front is up the screen from the head at the centre (the orange stem
 is its nose, the dots either side its ears), left and right are the sides, behind is down the screen. Drag to
 look from another side.
@@ -333,7 +343,7 @@ d-studio test -- velvet --from 32   # solo-renders each part, flags any effectiv
                                      # (for an arranged track, point --from at a section where
                                      # every part should be active — not bar 0, which may be a
                                      # quiet intro by design)
-d-studio display          # lanes + spatial (the ambisonic sphere) in the browser, following d-studio play's clock
+d-studio display          # lanes, spatial (the ambisonic sphere) and timeline in the browser, following d-studio play's clock
 ```
 
 `d-studio play`/`check` with no track named use `tracks/.default` (one line,
@@ -355,8 +365,8 @@ which needs nothing but Node.
 | `@d-studio-labs/core/master`  | `master(n)`, `eqlow`/`eqmid`/`eqhigh`, `mhpf`, `mlpf`, `mres` — the console           |
 | `@d-studio-labs/core/midi`    | `midi(part)`, `cc(n)`, `knob(i)`, `around(i, low, high)`, `controls(parts, map)`      |
 
-A track is a folder with an `index.js` exporting `BPM`, optional `BARS`, and
-`parts` (each key one lane). Saving any file a track imports hot-swaps the
+A track is a folder with an `index.js` exporting `BPM`, optional `BARS`, optional `KEY`
+(a label for the display, e.g. `'D min'`), and `parts` (each key one lane). Saving any file a track imports hot-swaps the
 pattern while `d-studio play` runs. See `examples/playground/tracks/velvet/index.js`.
 
 ## Layout

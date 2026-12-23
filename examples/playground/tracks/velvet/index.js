@@ -9,6 +9,7 @@ import { riser } from './fx.js'
 
 export { BARS } from './song.js'
 export const BPM = 122
+export const KEY = 'D min'
 
 // the whole mix into the master: +7.6 dB lands ≈ −14 LUFS (the glue
 // compressor halves everything above −18 dBFS)

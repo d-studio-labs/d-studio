@@ -57,7 +57,8 @@ const clock = () => new Date().toLocaleTimeString([], { hour12: false })
 
 // ── The display (`npm run dev`): which cycle sounds at which unix time, once a second ──
 const DISPLAY = `${process.env.STUDIO_URL ?? 'http://localhost:5173'}/__engine`
-const display = { track: trackName, bpm: null, bars: null, playing: false, anchor: null }
+// `loop`: the looped bars (the scheduler counts from 0 while the song plays them); `muted`: the part only the keys play
+const display = { track: trackName, bpm: null, bars: null, loop, muted: null, playing: false, anchor: null }
 const show = () =>
   fetch(DISPLAY, {
     method: 'POST',
@@ -134,9 +135,10 @@ const scheduler = new Cyclist({
 })
 setTime(() => scheduler.now())
 
-const apply = ({ pattern, keys, instruments, bpm, bars }) => {
+const apply = ({ pattern, keys, instruments, bpm, bars, muted }) => {
   display.bpm = bpm
   display.bars = bars
+  display.muted = muted ?? null
   midiStore.keys = keys
   midiStore.instruments = instruments
   playing = pattern

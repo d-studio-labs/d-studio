@@ -23,15 +23,31 @@
     "./export": "./engine/export.mjs",
     "./samples": "./engine/samples.mjs",
     "./ping": "./engine/ping.mjs",
-    "./main": "./engine/main.js",
-    "./vite-plugin": "./engine/vite-plugin.js"
+    "./vite-plugin": "./engine/vite-plugin.js",
+    "./app": "./display/app/index.js"
   },
   "dependencies": {
     "@d-studio-labs/synths": "*",
     "@julusian/midi": "^3.8.1",
     "@strudel/core": "^1.2.6",
     "@strudel/mini": "^1.2.6",
+    "@vanilla-extract/css": "^1.21.3",
+    "@vanilla-extract/vite-plugin": "^5.2.6",
+    "@vitejs/plugin-react": "^5.2.0",
     "ogl": "^1.0.11",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "vite": "^7.0.0"
+  },
+  "scripts": {
+    "lint": "cd display && eslint .",
+    "typecheck": "tsc -p display/tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "typescript": "^7.1.2"
   }
 }

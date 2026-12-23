@@ -1,0 +1,178 @@
+// @ts-check
+// ── The display's state: the engine's clock, the sound field, the track, the tab ──
+// Outside React on purpose. The clock and the field change 60 times a second and are read by the
+// views' frame loops; React only hears about what changes rarely (the snapshot) and the footer's
+// time and bar are written straight into the page (`readout`).
+import { TRACKS } from 'virtual:d-studio-tracks'
+import { songBar, songTime } from '../../../engine/time.js'
+import { MODES } from './store.types.js'
+
+/** @typedef {import('./store.types.js').Mode} Mode */
+/** @typedef {import('./store.types.js').Engine} Engine */
+/** @typedef {import('./store.types.js').Snapshot} Snapshot */
+/** @typedef {import('./store.types.js').Frame} Frame */
+
+const unixNow = () => (performance.timeOrigin + performance.now()) / 1000
+const clock = () => new Date().toLocaleTimeString([], { hour12: false })
+
+/** @type {Engine | null} */
+let engine = null
+let heardAt = 0
+/** @type {[string, import('./store.types.js').Pattern][]} */
+let lanes = []
+let meta = { bars: /** @type {number | null} */ (null), key: /** @type {string | null} */ (null) }
+/** @type {{ at: number, v: number[] } | null} */
+let field = null
+
+/** @param {string} hash @returns {Mode} */
+const modeFrom = (hash) => /** @type {Mode} */ (MODES.find((m) => hash === `#${m}`) ?? 'lanes')
+
+/** @type {Snapshot} */
+let snapshot = {
+  mode: modeFrom(location.hash),
+  track: null,
+  bpm: null,
+  key: null,
+  state: 'waiting',
+  message: { text: '', kind: 'ok' },
+}
+const listeners = new Set()
+
+/** @param {Partial<Snapshot>} patch */
+function set(patch) {
+  if (Object.entries(patch).every(([k, v]) => Object.is(snapshot[/** @type {keyof Snapshot} */ (k)], v))) return
+  snapshot = { ...snapshot, ...patch }
+  listeners.forEach((fn) => fn())
+}
+
+/** @param {string} text @param {'ok' | 'error'} [kind] */
+const say = (text, kind = 'ok') => set({ message: { text, kind } })
+
+// the footer's time and bar, which change several times a second
+const readout = { time: '', bar: 'bar 1 · 1/4' }
+const readoutListeners = new Set()
+/** @param {Partial<typeof readout>} patch */
+function setReadout(patch) {
+  if (Object.entries(patch).every(([k, v]) => readout[/** @type {keyof typeof readout} */ (k)] === v)) return
+  Object.assign(readout, patch)
+  readoutListeners.forEach((fn) => fn(readout))
+}
+
+// gone after 3 s of silence: the engine was killed rather than stopped
+const alive = () => !!engine && unixNow() - heardAt < 3
+const cpsOf = () => engine?.anchor?.cps ?? (engine?.bpm ? engine.bpm / 240 : 0)
+
+// the song bar (the scheduler counts from 0, a looped play --from/--to plays bars from..to)
+function now() {
+  const a = engine?.anchor
+  if (!engine || !alive() || !engine.playing || !a) return 0
+  return songBar(a.cycle + (unixNow() - a.at) * a.cps, engine.loop)
+}
+
+/** @param {Engine | null} next */
+async function hear(next) {
+  engine = next
+  heardAt = next?.sent ?? unixNow()
+  if (!next) return
+  set({ bpm: next.bpm ?? null })
+  if (next.track !== snapshot.track) await loadTrack(next.track)
+}
+
+/** @param {string} name */
+async function loadTrack(name) {
+  set({ track: name })
+  if (!Object.hasOwn(TRACKS, name)) return say(`${name}: no tracks/${name}/index.js`, 'error')
+  try {
+    apply(await TRACKS[name](), 'switch')
+  } catch (err) {
+    say(`${name}: ${/** @type {Error} */ (err).message}`, 'error')
+    console.error(err)
+  }
+}
+
+/** @param {Record<string, any>} mod @param {'switch' | 'hmr'} source */
+function apply(mod, source) {
+  try {
+    /** @type {[string, import('./store.types.js').Pattern][]} */
+    const next = Object.entries(mod.parts ?? {}).filter(([, p]) => p)
+    next.forEach(([, p]) => p.queryArc(0, 1))
+    lanes = next
+    meta = { bars: mod.BARS ?? null, key: mod.KEY ?? null }
+    set({
+      key: meta.key,
+      message: { text: source === 'hmr' ? `updated ${clock()}` : `${snapshot.track} loaded`, kind: 'ok' },
+    })
+  } catch (err) {
+    say(`${/** @type {Error} */ (err).message} — showing the last good version`, 'error')
+    console.error(err)
+  }
+}
+
+// each index.js calls this when it hot-reloads (wired by engine/vite-plugin.js)
+Object.assign(globalThis, {
+  __studio: {
+    hot: (/** @type {string} */ name, /** @type {Record<string, any>} */ mod) =>
+      name === snapshot.track && apply(mod, 'hmr'),
+  },
+})
+
+fetch('/__engine')
+  .then((r) => r.json())
+  .then(hear)
+  .catch(() => {})
+
+if (import.meta.hot) {
+  import.meta.hot.on('studio:engine', hear)
+  import.meta.hot.on('studio:field', (v) => (field = { at: performance.now(), v }))
+  // syntax errors: keep the view, show the error instead of an overlay
+  import.meta.hot.on('vite:error', ({ err }) =>
+    say(`${err.message.split('\n')[0]} — showing the last good version`, 'error'),
+  )
+}
+
+export const store = {
+  // ── for React ──
+  /** @param {() => void} fn */
+  subscribe(fn) {
+    listeners.add(fn)
+    return () => void listeners.delete(fn)
+  },
+  getSnapshot: () => snapshot,
+
+  /** @param {Mode} next */
+  setMode(next) {
+    if (!MODES.includes(next) || next === snapshot.mode) return
+    history.replaceState(null, '', next === 'lanes' ? location.pathname : `#${next}`)
+    set({ mode: next })
+  },
+
+  /** The footer's time and bar: call `fn` on a change (not a React render). @param {(r: typeof readout) => void} fn */
+  onReadout(fn) {
+    readoutListeners.add(fn)
+    fn(readout)
+    return () => void readoutListeners.delete(fn)
+  },
+  readout,
+  /** @param {string} bar */
+  setBar: (bar) => setReadout({ bar }),
+
+  // ── for the views' frame loops ──
+  /** One tick of shared state per frame, whichever view is drawing. @returns {Frame} */
+  frame() {
+    const cycle = now()
+    const playing = alive() && !!engine?.playing
+    const state = playing ? 'playing' : alive() ? 'stopped' : 'waiting'
+    if (state !== snapshot.state) set({ state })
+    const cps = cpsOf()
+    const time = cps ? songTime(cycle, cps, engine?.bars ?? undefined) : ''
+    if (time !== readout.time) setReadout({ time })
+    return { lanes, now: cycle, playing }
+  },
+  cps: cpsOf,
+  /** The measured sound field (60 Hz), or null when none arrived in the last half second. */
+  field: () => (field && performance.now() - field.at < 500 ? field.v : null),
+  /** The engine's own words, while it is heard. */
+  engine: () => (alive() ? engine : null),
+  /** The running track's BARS and KEY. */
+  meta: () => meta,
+}
