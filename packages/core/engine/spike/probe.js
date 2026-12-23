@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { root } from './spike.css.js'
+import { root } from './spike.styles.js'
 
 /**
  * @param {{ label: string }} props

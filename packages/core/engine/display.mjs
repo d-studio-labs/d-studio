@@ -5,6 +5,7 @@ import { createServer } from 'vite'
 import react from '@vitejs/plugin-react'
 import { vanillaExtractPlugin } from '@vanilla-extract/vite-plugin'
 import { studio } from './vite-plugin.js'
+import './styles-alias.js'
 import { PROJECT } from './project.mjs'
 import { fileURLToPath } from 'node:url'
 
