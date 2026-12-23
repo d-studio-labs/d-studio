@@ -18,3 +18,4 @@ export const CLIPS = ['#6f5bde', '#2f9bb5', '#d1783c', '#4f9d69', '#b5538f', '#9
 // the first of these that leaves labels `gap` px apart
 export const BAR_STEPS = [1, 2, 4, 8, 16, 32, 64, 128]
 export const SEC_STEPS = [5, 10, 15, 30, 60, 120, 300, 600]
+export const MINOR_BAR = 5 // from this many px a bar, every bar gets a line, not just the labelled ones

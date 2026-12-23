@@ -13,6 +13,7 @@ import {
   DENSE,
   FOOT,
   MARGIN,
+  MINOR_BAR,
   MIN_ROW,
   NAME_W,
   SEC_STEPS,
@@ -46,6 +47,7 @@ import { createScan, rise } from './timeline-model.js'
 
 /** @typedef {{ id: number, track: string | null, lanes: TimelineFrame['lanes'], bars: number, scan: ReturnType<typeof createScan> }} Job */
 
+const INK_LINE = /** @type {[number, number, number]} */ ([0, 0, 0]) // the bar lines over a clip
 const NOTATION = /** @type {[number, number, number]} */ ([10 / 255, 8 / 255, 30 / 255]) // dark on the clip
 const clamp = (/** @type {number} */ v, /** @type {number} */ lo, /** @type {number} */ hi) =>
   Math.max(lo, Math.min(hi, v))
@@ -163,6 +165,12 @@ export function createTimeline(canvas, getState, els) {
         }
       }
     })
+
+    // the bar lines again, over the clips: a bar at the label step, and each bar when they are far enough apart
+    for (let b = 0; b <= bars; b += barStep) quads.rect(x(b), TOP, 1, area, INK_LINE, 0.28)
+    if (perBar >= MINOR_BAR && barStep > 1) {
+      for (let b = 0; b <= bars; b++) if (b % barStep) quads.rect(x(b), TOP, 1, area, INK_LINE, 0.1)
+    }
 
     // looped play: what is outside the loop is dimmed
     const loop = s.loop
