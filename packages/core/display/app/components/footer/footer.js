@@ -32,10 +32,10 @@ export function Footer() {
       <span className={styles.state} data-on={state === 'playing' ? '1' : '0'}>
         {STATE[state]}
       </span>
-      <span className={styles.strong} ref={time} />
-      <span ref={bar} />
-      <span>{bpm ? `${bpm} BPM · 4/4` : ''}</span>
-      <span>{key}</span>
+      <span className={`${styles.strong} ${styles.mono}`} ref={time} />
+      <span className={styles.mono} ref={bar} />
+      <span className={styles.mono}>{bpm ? `${bpm} BPM · 4/4` : ''}</span>
+      <span className={styles.mono}>{key}</span>
       <span className={styles.message} data-kind={message.kind}>
         {message.text}
       </span>
