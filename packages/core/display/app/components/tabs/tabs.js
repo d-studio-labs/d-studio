@@ -3,7 +3,7 @@ import { store, useStore } from '../../store'
 import styles from './tabs.styles.js'
 
 /**
- * The views, one tab each (keys 1, 2, 3).
+ * The views, one tab each (keys 1 and 2).
  *
  * @returns {import('react').ReactElement}
  */

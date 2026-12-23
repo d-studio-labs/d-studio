@@ -14,7 +14,7 @@ import styles from './timeline.styles.js'
  * @returns {import('react').ReactElement}
  */
 export function TimelineOverlay({ els, hidden }) {
-  const { track, bpm, key, parts, muted, laneErrors } = useStore()
+  const { track, bpm, key, parts, muted, partErrors } = useStore()
   const time = useRef(/** @type {HTMLSpanElement | null} */ (null))
   const position = useRef(/** @type {HTMLSpanElement | null} */ (null))
 
@@ -46,7 +46,7 @@ export function TimelineOverlay({ els, hidden }) {
               <span className={styles.name}>
                 {name}
                 {name === muted && <small className={styles.tag}>live keys</small>}
-                {laneErrors[name] && <small className={styles.error}>{laneErrors[name]}</small>}
+                {partErrors[name] && <small className={styles.error}>{partErrors[name]}</small>}
               </span>
             </div>
           ))}

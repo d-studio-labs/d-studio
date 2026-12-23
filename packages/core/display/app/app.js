@@ -6,7 +6,7 @@ import { Views } from './components/views'
 import styles from './app.styles.js'
 
 /**
- * The display: lanes and playhead for whatever `d-studio play` is playing. No audio and no
+ * The display: the timeline and the sound field for whatever `d-studio play` is playing. No audio and no
  * controls here: SuperDirt plays, this page follows its clock.
  *
  * @returns {import('react').ReactElement}

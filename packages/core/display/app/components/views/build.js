@@ -2,7 +2,6 @@
 // Each one draws on its canvas with its own frame loop and reads the store once per frame. Only the
 // shown view runs; spatial (and ogl) and the timeline load when first shown.
 import { store } from '../../store'
-import { createLanes } from './lanes'
 import { spatialUi } from './spatial'
 import { createTimeline } from './timeline'
 
@@ -11,17 +10,11 @@ import { createTimeline } from './timeline'
 
 /**
  * @typedef {object} Overlays the DOM the views write into
- * @property {HTMLElement | null} bars lanes: the bar numbers
  * @property {Partial<Record<keyof import('./timeline/timeline.js').TimelineEls, HTMLElement | null>>} timeline
  */
 
 /** @type {Record<Mode, (canvas: HTMLCanvasElement, overlays: Overlays) => Promise<View>>} */
 const make = {
-  lanes: async (canvas, { bars }) =>
-    createLanes(canvas, () => ({ ...store.frame(), onBar: store.setBar, onError: store.setLaneError }), {
-      bars: /** @type {HTMLElement} */ (bars),
-    }),
-
   spatial: async (canvas) => {
     const { createSpatial } = await import('../../../../engine/spatial.js')
     return createSpatial(
@@ -50,7 +43,7 @@ const make = {
           loop: engine?.loop ?? null,
           muted: store.getSnapshot().muted,
           onPosition: store.setBar,
-          onError: store.setLaneError,
+          onError: store.setPartError,
         }
       },
       /** @type {import('./timeline/timeline.js').TimelineEls} */ (timeline),

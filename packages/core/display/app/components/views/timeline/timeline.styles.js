@@ -4,7 +4,7 @@ import { FOOT, HEAD, NAME_W, RULER, TOP } from './timeline.constants.js'
 // the text and the bands over the timeline canvas, in the same grid cell; it takes no clicks. The
 // bands are opaque, so rows scrolled under the toolbar, the ruler or the foot do not show.
 const root = style({
-  gridArea: 'lanes',
+  gridArea: 'view',
   position: 'relative',
   overflow: 'hidden',
   pointerEvents: 'none',
