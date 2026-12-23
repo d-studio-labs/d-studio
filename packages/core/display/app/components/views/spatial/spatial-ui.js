@@ -87,3 +87,7 @@ function createSpatialUi() {
 
 /** The one spatial scene's side of the page. */
 export const spatialUi = createSpatialUi()
+
+// this module holds live state (the one instance the scene and the components share): an edit to it, or to
+// what it imports, reloads the page instead of patching a second copy in beside the first
+if (import.meta.hot) import.meta.hot.accept(() => location.reload())

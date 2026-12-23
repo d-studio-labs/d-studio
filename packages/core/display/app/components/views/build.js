@@ -60,3 +60,7 @@ const made = {}
  * @returns {Promise<View>}
  */
 export const viewFor = (mode, canvas, overlays) => (made[mode] ??= make[mode](canvas, overlays))
+
+// this module holds live state (the views, each built once on its canvas): an edit to it, or to
+// what it imports, reloads the page instead of patching a second copy in beside the first
+if (import.meta.hot) import.meta.hot.accept(() => location.reload())

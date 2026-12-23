@@ -1,7 +1,7 @@
-// `d-studio display`: lanes, spatial and timeline views of whatever `d-studio play` is
+// `d-studio display`: timeline and spatial views of whatever `d-studio play` is
 // playing. No index.html, no vite.config.js needed in the project; both
 // live in the package (display/, engine/vite-plugin.js).
-import { createServer } from 'vite'
+import { createServer, transformWithEsbuild } from 'vite'
 import react from '@vitejs/plugin-react'
 import { vanillaExtractPlugin } from '@vanilla-extract/vite-plugin'
 import { studio } from './vite-plugin.js'
@@ -12,21 +12,30 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('../display/', import.meta.url))
 const projectDir = fileURLToPath(PROJECT)
 
+// The display's JSX lives in plain .js files. @vitejs/plugin-react only wires Fast Refresh for a .js file
+// whose code already imports the JSX runtime, so turn the JSX into calls first, before the plugin looks.
+// (Only this package's own source: in a real install that sits under node_modules/@d-studio-labs/core.)
+const jsxInJs = {
+  name: 'd-studio:jsx-in-js',
+  enforce: /** @type {const} */ ('pre'),
+  /** @param {string} code @param {string} id */
+  transform(code, id) {
+    const file = id.split('?')[0]
+    if (!/\/(packages\/core|@d-studio-labs\/core)\/display\/.*\.js$/.test(file) || file.endsWith('.styles.js')) return
+    return transformWithEsbuild(code, file, { loader: 'jsx', jsx: 'automatic', jsxDev: true })
+  },
+}
+
 const server = await createServer({
   root,
   plugins: [
     studio({ projectDir }),
-    // the display's own JSX (in .js files) and styles (*.styles.js): it is source inside this package,
-    // which in a real install sits under node_modules, where the React plugin skips files by default
+    jsxInJs,
+    // the display's own components and styles (*.styles.js): it is source inside this package, which in a
+    // real install sits under node_modules, where the React plugin skips files by default
     react({ include: /\.(js|jsx)$/, exclude: /\/node_modules\/(?!@d-studio-labs\/core\/)/ }),
     vanillaExtractPlugin(),
   ],
-  // JSX in .js: esbuild leaves .js alone unless it is told to take it (exclude), and only for this package
-  esbuild: {
-    include: /\/(packages\/core|@d-studio-labs\/core)\/(engine|display)\/.*\.js$/,
-    exclude: [],
-    loader: 'jsx',
-  },
   server: { open: true, hmr: { overlay: false } },
   optimizeDeps: {
     // pre-bundle together so the engine and your tracks share one @strudel/core
