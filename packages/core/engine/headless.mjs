@@ -67,7 +67,7 @@ const show = () =>
   }).catch(() => {})
 const heartbeat = setInterval(show, 1000)
 
-// ── Loading a version of the track (same shape as build() in main.js) ──
+// ── Loading a version of the track (the same shape the display builds) ──
 // ?v=N makes Node re-evaluate index.js and everything it imports (resolve-hook.mjs)
 let version = 0
 // what lib/midi.js shares: knob values, and the midi() a track evaluation leaves behind
