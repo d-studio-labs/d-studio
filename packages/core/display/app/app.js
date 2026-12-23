@@ -4,7 +4,6 @@ import { store } from './store'
 import { Footer } from './components/footer'
 import { Views } from './components/views'
 import styles from './app.styles.js'
-import './overlay.styles.js'
 
 /**
  * The display: lanes and playhead for whatever `d-studio play` is playing. No audio and no
