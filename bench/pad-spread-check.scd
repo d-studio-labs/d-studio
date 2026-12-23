@@ -17,15 +17,14 @@ var load = { |path|
 };
 var cases = [
 	[\old_c, oldPad, 0, nil], [\new0_c, newPad, 0, 0], [\new07_c, newPad, 0, 0.7], [\new10_c, newPad, 0, 1.0],
-	[\old_r, oldPad, 0.5, nil], [\new0_r, newPad, 0.5, 0], [\new07_r, newPad, 0.5, 0.7],
-	[\new07_d15, newPad, 0, 0.7, 1.5], [\new07_d3, newPad, 0, 0.7, 3], [\new07_d6, newPad, 0, 0.7, 6]
+	[\old_r, oldPad, 0.5, nil], [\new0_r, newPad, 0.5, 0], [\new07_r, newPad, 0.5, 0.7]
 ];
 Server.program = "/Applications/SuperCollider.app/Contents/Resources/scsynth";
 fork {
 	var done = Condition.new;
 	cases.do { |c|
 		var name = c[0], def = load.(c[1]), pan = c[2], spread = c[3];
-		var args = [\sustain, dur, \pan, pan] ++ (spread.notNil.if { [\spread, spread] } { [] }) ++ (c[4].notNil.if { [\drive, c[4]] } { [] });
+		var args = [\sustain, dur, \pan, pan] ++ (spread.notNil.if { [\spread, spread] } { [] });
 		var events = [[0.0, [\d_recv, def]]] ++ chord.collect { |f| [0.0, [\s_new, \dstudiopad, -1, 0, 0, \freq, f] ++ args] } ++ [[dur + 0.5, [\c_set, 0, 0]]];
 		done.test = false;
 		Score.recordNRT(events, outDir +/+ "score_%.osc".format(name), outDir +/+ "%.wav".format(name),
