@@ -3,6 +3,7 @@
 // shown view runs; spatial (and ogl) and the timeline load when first shown.
 import { store } from '../../store'
 import { createLanes } from './lanes'
+import { spatialUi } from './spatial'
 import { createTimeline } from './timeline'
 
 /** @typedef {import('./views.types.js').View} View */
@@ -23,11 +24,15 @@ const make = {
 
   spatial: async (canvas) => {
     const { createSpatial } = await import('../../../../engine/spatial.js')
-    return createSpatial(canvas, () => {
-      const s = store.frame()
-      store.setBar(`bar ${Math.floor(s.now) + 1} · ${Math.floor((s.now % 1) * 4) + 1}/4`)
-      return { ...s, cps: store.cps(), field: store.field() }
-    })
+    return createSpatial(
+      canvas,
+      () => {
+        const s = store.frame()
+        store.setBar(`bar ${Math.floor(s.now) + 1} · ${Math.floor((s.now % 1) * 4) + 1}/4`)
+        return { ...s, cps: store.cps(), field: store.field() }
+      },
+      spatialUi,
+    )
   },
 
   timeline: async (canvas, { timeline }) =>

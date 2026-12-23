@@ -3,6 +3,7 @@ import { MODES } from '../../store/store.types.js'
 import { useStore } from '../../store'
 import { viewFor } from './build.js'
 import { LaneLabels } from './lanes'
+import { SpatialOverlay } from './spatial'
 import { TimelineOverlay } from './timeline'
 import styles from './views.styles.js'
 
@@ -43,6 +44,7 @@ export function Views() {
         />
       ))}
       <LaneLabels barsRef={bars} hidden={mode !== 'lanes'} />
+      <SpatialOverlay hidden={mode !== 'spatial'} />
       <TimelineOverlay els={timeline} hidden={mode !== 'timeline'} />
     </>
   )

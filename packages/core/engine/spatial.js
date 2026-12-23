@@ -234,9 +234,12 @@ function stage() {
  *   field: number[] | null,
  * }} getState read once per frame; `field` is SuperCollider's measured sound field (ten products per orbit, then three band powers per orbit)
  * while it's sending, else null and the spatial view places things from the score
+ * @param {object} ui the buttons and the legend, which the display draws as React components
+ *   (display/app/components/views/spatial): the scene tells it what to show with `set` and `frame`, and
+ *   gives it what the buttons do with `bind`
  * @returns {{ start: () => void, stop: () => void }} only a started spatial view draws
  */
-export function createSpatial(canvas, getState) {
+export function createSpatial(canvas, getState, ui) {
   const renderer = new Renderer({
     canvas,
     dpr: Math.min(window.devicePixelRatio || 1, 1.5),
@@ -380,38 +383,23 @@ export function createSpatial(canvas, getState) {
   const cines = { v: 'pov', z: 'push', b: 'pull', c: 'crane', o: 'follow' }
   const FOV = 42
   let flyTo = null
-  const views = document.createElement('div')
-  views.id = 'views'
-  views.hidden = true
-  const viewButtons = Object.entries(presets).map(([k, [label, at]]) => {
-    const b = document.createElement('button')
-    b.textContent = `${label} · ${k}`
-    b.addEventListener('click', () => look(k))
-    views.append(b)
-    return [k, b, at]
+  // the view buttons: an orbit preset (look) or a cinematic shot (cinema), each lit while it is on
+  ui.set({
+    views: [
+      ...Object.entries(presets).map(([k, [label]]) => ({ id: k, label, hot: k, shot: false })),
+      ...Object.entries(cines).map(([hot, key]) => ({ id: key, label: key, hot, shot: true })),
+    ],
+    lit: null,
+    mask: true,
+    auto: false,
   })
-  for (const [hot, key] of Object.entries(cines)) {
-    const b = document.createElement('button')
-    b.textContent = `${key} · ${hot}`
-    b.addEventListener('click', () => cinema(key))
-    views.append(b)
-    viewButtons.push([key, b])
-  }
   // masking arcs: on or off
-  const maskButton = document.createElement('button')
-  maskButton.textContent = 'mask · m'
-  maskButton.classList.add('on')
-  maskButton.addEventListener('click', () => toggleMask())
-  views.append(maskButton)
   let maskOn = true
   const toggleMask = () => {
     maskOn = !maskOn
-    maskButton.classList.toggle('on', maskOn)
+    ui.set({ mask: maskOn })
   }
-  document.body.append(views)
-  const lit = (k) => {
-    for (const [key, b] of viewButtons) b.classList.toggle('on', key === k)
-  }
+  const lit = (k) => ui.set({ lit: k })
   function look(k) {
     manual = null
     flyTo = new Vec3(...presets[k][1])
@@ -462,14 +450,10 @@ export function createSpatial(canvas, getState) {
   let manualCount = 0
   let lastNow = 0
   const autoTarget = new Vec3()
-  const autoButton = document.createElement('button')
-  autoButton.textContent = 'auto · a'
-  autoButton.addEventListener('click', () => toggleAuto())
-  views.append(autoButton)
   const toggleAuto = () => {
     autoOn = !autoOn
     shotKey = null
-    autoButton.classList.toggle('on', autoOn)
+    ui.set({ auto: autoOn })
     if (!autoOn) flyTo = null
   }
   // an orbit shot: the preset's position, swaying slowly round the sphere (±29°, 32 bars a swing)
@@ -531,7 +515,7 @@ export function createSpatial(canvas, getState) {
     if (autoOn) autoHold = performance.now() + AUTO_HOLD
     flyTo = null
     manual = null
-    for (const [, b] of viewButtons) b.classList.remove('on')
+    lit(null)
   }
   canvas.addEventListener('pointerdown', drop)
   canvas.addEventListener('wheel', drop, { passive: true })
@@ -770,19 +754,19 @@ export function createSpatial(canvas, getState) {
 
   // ── The legend: every part in its colour, with a level and where it sits ──
   // Point at one to put it alone (the rest drop to ghosts); click to pin it
-  const legend = document.createElement('div')
-  legend.id = 'legend'
-  legend.hidden = true
-  document.body.append(legend)
   let hover = null
   let pinned = null
   let legendAt = 0
   let rowsKey = ''
   let crowdText = ''
-  const crowdEl = document.createElement('div')
-  crowdEl.className = 'crowd'
-  let rows = []
-  legend.addEventListener('mouseleave', () => (hover = null))
+  ui.bind({
+    look,
+    cinema,
+    toggleMask,
+    toggleAuto,
+    hover: (o) => (hover = o),
+    pin: (o) => (pinned = pinned === o ? null : o),
+  })
   const toRgb = (c) => `rgb(${c.map((x) => Math.round(x * 255)).join(',')})`
 
   // 0° front, + to the left, 180° behind; "diffuse" when the sound points nowhere (a wide pad, noise)
@@ -805,34 +789,25 @@ export function createSpatial(canvas, getState) {
     const k = ids.map((o) => `${o}:${orbitLane.get(o)}:${lanes[orbitLane.get(o)]?.[0]}`).join()
     if (k !== rowsKey) {
       rowsKey = k
-      rows = ids.map((o) => {
-        const row = document.createElement('div')
-        row.className = 'row'
-        const sw = document.createElement('span')
-        sw.className = 'sw'
-        sw.style.background = toRgb(laneColors[orbitLane.get(o) % laneColors.length])
-        const name = document.createElement('span')
-        name.textContent = lanes[orbitLane.get(o)]?.[0] ?? `orbit ${o}`
-        const bar = document.createElement('span')
-        bar.className = 'bar'
-        bar.append(document.createElement('i'))
-        const at = document.createElement('span')
-        at.className = 'at'
-        row.append(sw, name, bar, at)
-        row.addEventListener('mouseenter', () => (hover = o))
-        row.addEventListener('click', () => (pinned = pinned === o ? null : o))
-        return { o, row, bar: bar.firstChild, at }
+      ui.set({
+        rows: ids.map((o) => ({
+          o,
+          name: lanes[orbitLane.get(o)]?.[0] ?? `orbit ${o}`,
+          color: toRgb(laneColors[orbitLane.get(o) % laneColors.length]),
+        })),
       })
-      legend.replaceChildren(...rows.map((r) => r.row), crowdEl)
     }
-    for (const r of rows) {
-      r.bar.style.transform = `scaleX(${Math.min(1, Math.sqrt(env[r.o] / loud[r.o])).toFixed(2)})`
-      const text = where(r.o)
-      if (r.at.textContent !== text) r.at.textContent = text
-      r.row.classList.toggle('on', hit[r.o] > 0.35)
-      r.row.classList.toggle('pin', pinned === r.o)
-    }
-    if (crowdEl.textContent !== crowdText) crowdEl.textContent = crowdText
+    // the level bars, where each part sits and what is lit change at the frame rate: not through React
+    ui.frame({
+      rows: ids.map((o) => ({
+        o,
+        level: Math.min(1, Math.sqrt(env[o] / loud[o])),
+        at: where(o),
+        on: hit[o] > 0.35,
+        pin: pinned === o,
+      })),
+      crowd: crowdText,
+    })
   }
 
   function frame(ms) {
@@ -909,14 +884,14 @@ export function createSpatial(canvas, getState) {
         oc[o * 3 + 2] = c[2]
       }
       uniforms.uOrbits.value = orbits
-      legend.hidden = false
+      ui.set({ live: true })
       if (ms - legendAt > 66) {
         legendAt = ms
         renderLegend(orbits, lanes)
       }
       overlay(orbits, dt, pick, ms)
     } else {
-      legend.hidden = true
+      ui.set({ live: false })
       overlayLines.visible = dots.visible = false
       rings.length = 0
       // no field: the cinematic shots just look slowly across the front
@@ -1006,7 +981,6 @@ export function createSpatial(canvas, getState) {
     start() {
       if (raf) return
       resize()
-      views.hidden = false
       addEventListener('keydown', onKey)
       last = performance.now()
       raf = requestAnimationFrame(frame)
@@ -1014,8 +988,6 @@ export function createSpatial(canvas, getState) {
     stop() {
       cancelAnimationFrame(raf)
       raf = 0
-      legend.hidden = true
-      views.hidden = true
       removeEventListener('keydown', onKey)
     },
   }
