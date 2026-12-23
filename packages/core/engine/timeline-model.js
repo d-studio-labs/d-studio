@@ -1,6 +1,7 @@
+// @ts-nocheck — legacy, typed when it is ported to the React display (#35-#37)
 // ── Timeline model: where each part sounds across the song, and its notes ──
 // Pure (no DOM), so the display and a Node script can both run it.
-import { keyOf } from './viz.js'
+import { keyOf } from './key-of.js'
 
 /**
  * @typedef {{ begin: number, end: number, key: number | string }} Note

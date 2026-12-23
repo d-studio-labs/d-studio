@@ -1,3 +1,4 @@
+// @ts-nocheck — legacy, typed when it is ported to the React display (#35-#37)
 // ── Timeline: the whole song at once, one row per part, read-only ──
 // Clips are the bars where a part sounds; its notes are drawn inside them. Fit-to-width.
 import { createScan, rise } from './timeline-model.js'
@@ -265,6 +266,11 @@ export function createTimeline(canvas, getState) {
   }
 
   function frame() {
+    if (!W) {
+      // not laid out yet (the canvas was just shown): nothing to draw, try again
+      raf = requestAnimationFrame(frame)
+      return
+    }
     const s = getState()
     // a track without BARS shows the playhead and a little past it, in steps
     const bars = s.bars ?? Math.max(AHEAD, Math.ceil((s.now + AHEAD) / AHEAD) * AHEAD)

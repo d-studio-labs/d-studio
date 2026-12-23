@@ -1,4 +1,3 @@
-// @ts-check
 // ── The display's state: the engine's clock, the sound field, the track, the tab ──
 // Outside React on purpose. The clock and the field change 60 times a second and are read by the
 // views' frame loops; React only hears about what changes rarely (the snapshot) and the footer's
@@ -33,6 +32,8 @@ let snapshot = {
   track: null,
   bpm: null,
   key: null,
+  parts: [],
+  laneErrors: {},
   state: 'waiting',
   message: { text: '', kind: 'ok' },
 }
@@ -97,9 +98,11 @@ function apply(mod, source) {
     const next = Object.entries(mod.parts ?? {}).filter(([, p]) => p)
     next.forEach(([, p]) => p.queryArc(0, 1))
     lanes = next
+    set({ laneErrors: {} })
     meta = { bars: mod.BARS ?? null, key: mod.KEY ?? null }
     set({
       key: meta.key,
+      parts: next.map(([name]) => name),
       message: { text: source === 'hmr' ? `updated ${clock()}` : `${snapshot.track} loaded`, kind: 'ok' },
     })
   } catch (err) {
@@ -153,6 +156,15 @@ export const store = {
     return () => void readoutListeners.delete(fn)
   },
   readout,
+  /**
+   * A part whose pattern throws is named, with the reason; null once it works again.
+   * @param {string} name @param {string | null} error
+   */
+  setLaneError(name, error) {
+    const { [name]: was, ...rest } = snapshot.laneErrors
+    if (was === (error ?? undefined)) return
+    set({ laneErrors: error === null ? rest : { ...rest, [name]: error } })
+  },
   /** @param {string} bar */
   setBar: (bar) => setReadout({ bar }),
 

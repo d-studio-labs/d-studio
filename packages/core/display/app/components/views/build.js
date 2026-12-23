@@ -1,16 +1,20 @@
-// @ts-check
 // ── The three views, made on first use ──
 // Each one draws on its canvas with its own frame loop and reads the store once per frame. Only the
 // shown view runs; spatial (and ogl) and the timeline load when first shown.
 import { store } from '../../store'
-import { createViz } from '../../../../engine/viz.js'
+import { createLanes } from './lanes'
 
 /** @typedef {import('./views.types.js').View} View */
 /** @typedef {import('../../store/store.types.js').Mode} Mode */
 
-/** @type {Record<Mode, (canvas: HTMLCanvasElement) => Promise<View>>} */
+/** @typedef {{ bars: HTMLElement | null }} Overlays the DOM the views write into */
+
+/** @type {Record<Mode, (canvas: HTMLCanvasElement, overlays: Overlays) => Promise<View>>} */
 const make = {
-  lanes: async (canvas) => createViz(canvas, () => ({ ...store.frame(), onBar: store.setBar })),
+  lanes: async (canvas, { bars }) =>
+    createLanes(canvas, () => ({ ...store.frame(), onBar: store.setBar, onError: store.setLaneError }), {
+      bars: /** @type {HTMLElement} */ (bars),
+    }),
 
   spatial: async (canvas) => {
     const { createSpatial } = await import('../../../../engine/spatial.js')
@@ -51,6 +55,7 @@ const made = {}
 /**
  * @param {Mode} mode
  * @param {HTMLCanvasElement} canvas
+ * @param {Overlays} overlays
  * @returns {Promise<View>}
  */
-export const viewFor = (mode, canvas) => (made[mode] ??= make[mode](canvas))
+export const viewFor = (mode, canvas, overlays) => (made[mode] ??= make[mode](canvas, overlays))

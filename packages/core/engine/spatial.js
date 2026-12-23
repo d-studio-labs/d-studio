@@ -1,3 +1,4 @@
+// @ts-nocheck — legacy, typed when it is ported to the React display (#35-#37)
 // ── Spatial: the sound field round the listener, as a cloud of points ──
 // Shells of dots around a head (front is away from you, left is on your left).
 // Each sounding thing (a note, an echo) lights the dots in a first-order lobe
