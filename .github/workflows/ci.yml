@@ -67,3 +67,14 @@ jobs:
           npm run lint
           npm run format:check
           npm run check
+      # the display is source inside the installed package (under node_modules): start it and load its
+      # modules, so a transform that only fails there (React, vanilla-extract) fails this job
+      - name: start the display and load its modules
+        working-directory: ci-scaffold-test
+        run: |
+          BROWSER=none npm run display > /tmp/display.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://localhost:5173/ && break; sleep 1; done
+          for m in / /app/index.js /app/app.js /app/components/views/views.js /app/components/footer/footer.js /app/components/footer/footer.styles.js /app/components/views/timeline/timeline.js; do
+            curl -fsS -o /dev/null "http://localhost:5173$m" || { echo "✗ $m"; cat /tmp/display.log; exit 1; }
+          done
+          ! grep -qi "error" /tmp/display.log || { cat /tmp/display.log; exit 1; }

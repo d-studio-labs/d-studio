@@ -315,6 +315,7 @@ own, or see ["Make your own"](#make-your-own) above to generate it.
 
 - `@strudel/core`, `@strudel/mini` — the pattern language
 - `@julusian/midi` — MIDI controller I/O
+- `react`, `react-dom`, `ogl`, `vite`, `@vanilla-extract/css` (and the Vite plugins for it and for React) — the display
 
 **Not npm-installable — set up once on your machine:**
 
@@ -367,7 +368,7 @@ which needs nothing but Node.
 | `@d-studio-labs/core/midi`    | `midi(part)`, `cc(n)`, `knob(i)`, `around(i, low, high)`, `controls(parts, map)`      |
 
 A track is a folder with an `index.js` exporting `BPM`, optional `BARS`, optional `KEY`
-(a label for the display, e.g. `'D min'`), and `parts` (each key one lane). Saving any file a track imports hot-swaps the
+(a label for the display, e.g. `'D min'`), and `parts` (each key one part: a row in the timeline). Saving any file a track imports hot-swaps the
 pattern while `d-studio play` runs. See `examples/playground/tracks/velvet/index.js`.
 
 ## Layout
@@ -377,6 +378,7 @@ packages/core/
   engine/       the runtime: scheduling, MIDI in, OSC out, export, the CLI (cli.mjs)
   lib/          composition helpers tracks import (table above)
   superdirt/    startup, master (console, glue/tape/limiter), space (ATK), spring, midi, record
+  display/      the browser display (`d-studio display`), see "The display" below
 packages/synths/
   d-modules.scd the shared filter-envelope SynthDef, loaded by core's startup.scd
 packages/create/
@@ -386,6 +388,27 @@ packages/create/
                 run after editing a track there, before testing/publishing
   templates/project/   what it copies — a full standalone project, own package.json
 ```
+
+## The display
+
+`npm run display` serves `packages/core/display/`: a React app in plain JavaScript (`.js` files, JSX included) with
+types in JSDoc, checked by `tsc` (`checkJs`). It follows `d-studio play`'s clock; there is no audio and no controls.
+
+```
+display/app/
+  components/   footer, tabs and the two views (timeline, spatial), one folder each; styles in name.styles.js
+  store/        the state, outside React: the engine's clock and the track (the views read it every frame)
+  webgl/        a small OGL helper: surface, instanced quads, frame loop (the timeline draws with it)
+```
+
+- **Views** draw on a canvas with their own frame loop and read the store once per frame; text, buttons and
+  labels are React/DOM over the canvas. Only the shown view runs.
+- **Styles** are [vanilla-extract](https://vanilla-extract.style/) (`*.styles.js` next to the component).
+- **Spatial** (`engine/spatial.js`) is still the scene's own file; its buttons and legend are React
+  (`components/views/spatial`), talking to it through a small `ui` object.
+- **Checks** (run in CI): `npm run lint` and `npm run typecheck` in `packages/core`.
+- **Hot reload:** component and style edits are applied in place (Fast Refresh); the store, the views' cache and
+  the canvas code reload the page. Saving a track file still hot-swaps the pattern.
 
 ## Environment
 
