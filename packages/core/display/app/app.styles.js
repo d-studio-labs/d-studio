@@ -15,7 +15,14 @@ globalStyle(':root', {
   },
 })
 globalStyle('*', { boxSizing: 'border-box' })
-globalStyle('html, body', { margin: 0, height: '100%', background: 'var(--bg)', color: 'var(--ink)' })
+// overflow hidden: the page never scrolls, so Safari's rubber band can't bounce the canvas
+globalStyle('html, body', {
+  margin: 0,
+  height: '100%',
+  overflow: 'hidden',
+  background: 'var(--bg)',
+  color: 'var(--ink)',
+})
 // the spatial view's legend and buttons position themselves against the page
 globalStyle('body', {
   position: 'relative',
