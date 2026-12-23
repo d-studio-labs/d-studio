@@ -1,5 +1,6 @@
 // ── Timeline: the whole song at once, one row per part, read-only, drawn with OGL ──
-// Clips are the bars where a part sounds; its notes are drawn inside them. Fit to width. The clips,
+// Clips are the bars where a part sounds; its notes are drawn inside them. Fit to width, or zoomed
+// to a stretch of the song that scrolls and can follow the playhead. The clips,
 // notes, grid and the dimming outside a loop are quads in one draw call, rebuilt only when
 // something they show changes. The text (toolbar, track headers, rulers, clip names), the loop
 // markers and the playhead are DOM (timeline-overlay.js), placed with the same constants.
@@ -9,19 +10,22 @@ import { createLabels } from './labels.js'
 import {
   AHEAD,
   BAR_STEPS,
+  BOTTOM,
   CLIPS,
   DENSE,
-  FOOT,
   MARGIN,
   MINOR_BAR,
   MIN_ROW,
+  MIN_SPAN,
   NAME_W,
   SEC_STEPS,
   STEP_MS,
   TITLE,
   TOP,
+  ZOOM,
 } from './timeline.constants.js'
 import { createScan, rise } from './timeline-model.js'
+import { timelineView } from './timeline-view.js'
 
 /**
  * @typedef {object} TimelineFrame
@@ -56,12 +60,14 @@ const niceStep = (/** @type {number[]} */ steps, /** @type {number} */ perUnit, 
   steps.find((s) => s * perUnit >= gap) ?? steps[steps.length - 1]
 
 /**
- * Draw every part's clips and notes across the song, with the playhead, every animation frame.
+ * Draw every part's clips and notes across the song (or the stretch of it in view), with the
+ * playhead, every animation frame. Zoom (ctrl/cmd + wheel, pinch, + and - keys), scroll sideways
+ * (shift + wheel) and follow (f) are on the view; the buttons reach it through timeline-view.js.
  *
  * @param {HTMLCanvasElement} canvas
  * @param {() => TimelineFrame} getState read once per frame
  * @param {TimelineEls} els
- * @returns {{ start: () => void, stop: () => void }} nothing draws until `start()`
+ * @returns {{ start: () => void, stop: () => void }} nothing draws (and no key is heard) until `start()`
  */
 export function createTimeline(canvas, getState, els) {
   const surface = createSurface(canvas)
@@ -86,6 +92,15 @@ export function createTimeline(canvas, getState, els) {
   let scrollY = 0
   let maxScroll = 0
   let drawn = ''
+
+  // what is in view: `span` bars from bar `from`. 0 asks for the whole song, which is the start
+  let spanWant = 0
+  let from = 0
+  let follow = false
+  /** @type {string | null} */
+  let viewTrack = null
+  let bars = 0 // of the song shown, and where its playhead is: set each frame, read by the controls
+  let at = 0
   /** @type {Set<string>} parts whose error the store knows */
   const reported = new Set()
 
@@ -94,9 +109,71 @@ export function createTimeline(canvas, getState, els) {
     drawn = ''
   })
 
+  const minSpan = () => Math.min(MIN_SPAN, bars)
+  const spanNow = () => (spanWant ? clamp(spanWant, minSpan(), bars) : bars)
+  const trackWidth = () => surface.size.width - NAME_W - MARGIN
+
+  /**
+   * @param {number} start
+   * @param {number} span
+   */
+  function setView(start, span) {
+    const sp = clamp(span, minSpan(), bars)
+    spanWant = sp >= bars ? 0 : sp
+    from = clamp(start, 0, bars - sp)
+  }
+
+  /**
+   * Scale the span, keeping the bar at `anchor` (0 to 1 across the tracks) where it is.
+   *
+   * @param {number} factor over 1 shows more of the song
+   * @param {number} anchor
+   */
+  function zoomAt(factor, anchor) {
+    const span = spanNow()
+    const next = clamp(span * factor, minSpan(), bars)
+    setView(from + anchor * (span - next), next)
+  }
+
+  /** @param {number} clientX the pointer, as a 0 to 1 position across the tracks */
+  const anchorAt = (clientX) => clamp((clientX - canvas.getBoundingClientRect().left - NAME_W) / trackWidth(), 0, 1)
+  // from a button or key: round the playhead if it is in view, else the middle
+  const anchorPlayhead = () => {
+    const a = (at - from) / spanNow()
+    return a >= 0 && a <= 1 ? a : 0.5
+  }
+
+  /** @param {number} dBars */
+  function pan(dBars) {
+    follow = false // moving by hand ends following
+    setView(from + dBars, spanNow())
+  }
+
+  /** @type {import('./timeline-view.js').Commands} */
+  const commands = {
+    zoomIn: () => zoomAt(1 / ZOOM, anchorPlayhead()),
+    zoomOut: () => zoomAt(ZOOM, anchorPlayhead()),
+    fit: () => setView(0, bars),
+    toggleFollow: () => {
+      follow = !follow
+    },
+  }
+
   canvas.addEventListener(
     'wheel',
     (e) => {
+      if (e.ctrlKey || e.metaKey) {
+        // a pinch on a trackpad arrives as ctrl + wheel in most browsers
+        e.preventDefault()
+        zoomAt(Math.exp(e.deltaY * 0.005), anchorAt(e.clientX))
+        return
+      }
+      const dx = e.deltaX || (e.shiftKey ? e.deltaY : 0)
+      if (dx && (e.shiftKey || Math.abs(dx) > Math.abs(e.deltaY))) {
+        e.preventDefault()
+        pan((dx / trackWidth()) * spanNow())
+        return
+      }
       if (maxScroll <= 0) return
       e.preventDefault()
       scrollY = clamp(scrollY + e.deltaY, 0, maxScroll)
@@ -104,36 +181,61 @@ export function createTimeline(canvas, getState, els) {
     { passive: false },
   )
 
+  // Safari sends a pinch as gesture events, not as a wheel
+  let gestureSpan = 0
+  canvas.addEventListener('gesturestart', (/** @type {any} */ e) => {
+    e.preventDefault()
+    gestureSpan = spanNow()
+  })
+  canvas.addEventListener('gesturechange', (/** @type {any} */ e) => {
+    e.preventDefault()
+    if (e.scale > 0) zoomAt(gestureSpan / e.scale / spanNow(), anchorAt(e.clientX))
+  })
+
+  /** @param {KeyboardEvent} e */
+  const onKey = (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+    if (e.key === '+' || e.key === '=') commands.zoomIn()
+    else if (e.key === '-') commands.zoomOut()
+    else if (e.key === '0') commands.fit()
+    else if (e.key === 'f') commands.toggleFollow()
+  }
+
   /**
    * @param {import('./timeline-model.js').Row[]} rows
    * @param {number} nParts
-   * @param {number} bars
    * @param {TimelineFrame} s
+   * @param {number} span the bars in view
    */
-  function paint(rows, nParts, bars, s) {
+  function paint(rows, nParts, s, span) {
     const { width: W, height: H } = surface.size
-    const trackW = W - NAME_W - MARGIN
-    const x = (/** @type {number} */ bar) => NAME_W + (bar / bars) * trackW
-    const perBar = trackW / bars
-    const area = H - TOP - FOOT
+    const left = NAME_W
+    const right = W - MARGIN
+    const trackW = right - left
+    const x = (/** @type {number} */ bar) => left + ((bar - from) / span) * trackW
+    const perBar = trackW / span
+    const area = H - TOP - BOTTOM
     const rowH = Math.max(MIN_ROW, nParts ? area / nParts : area)
     maxScroll = Math.max(0, rowH * nParts - area)
     scrollY = clamp(scrollY, 0, maxScroll)
     els.root.style.setProperty('--row-h', `${rowH}px`)
     els.root.style.setProperty('--scroll', `${scrollY}px`)
 
+    const last = from + span
+    const first = Math.floor(from)
     quads.begin()
 
     // bar grid, under everything
     const barStep = niceStep(BAR_STEPS, perBar, 36)
-    for (let b = 0; b <= bars; b += barStep) quads.rect(x(b), TOP, 1, area, grid)
+    const firstStep = Math.ceil(from / barStep) * barStep
+    for (let b = firstStep; b <= last; b += barStep) quads.rect(x(b), TOP, 1, area, grid)
 
     /** @type {import('./labels.js').Label[]} */
     const titles = []
     rows.forEach((row, i) => {
       const top = i * rowH - scrollY // from the top of the tracks
       if (top + rowH < 0 || top > area) return
-      quads.rect(NAME_W, TOP + top + rowH - 1, W - NAME_W, 1, line)
+      quads.rect(left, TOP + top + rowH - 1, W - left, 1, line)
       if (row.error || !row.ready) return
 
       const color = clips[i % clips.length]
@@ -143,63 +245,79 @@ export function createTimeline(canvas, getState, els) {
       const inTop = clipTop + TITLE + 3
       const inH = clipH - TITLE - 8
 
-      for (const [from, to] of row.clips) {
-        const cw = Math.max(2, x(to) - x(from) - 1)
-        quads.rect(x(from) + 0.5, clipTop, cw, clipH, color, fade, 4, 1)
-        if (cw > 56) titles.push({ text: row.name, x: x(from) + 6, y: top + 4 + 2, width: cw - 12 })
+      for (const [begin, end] of row.clips) {
+        // what shows of the clip, cut to the tracks
+        const x0 = Math.max(left, x(begin))
+        const x1 = Math.min(right, x(end))
+        if (x1 <= x0) continue
+        const cw = Math.max(2, x1 - x0 - 1)
+        quads.rect(x0 + 0.5, clipTop, cw, clipH, color, fade, 4, 1)
+        if (cw > 56) titles.push({ text: row.name, x: x0 + 6, y: top + 4 + 2, width: cw - 12 })
       }
 
       // the notation, dark on the clip
       if (perBar < DENSE) {
-        for (let b = 0; b < bars; b++) {
+        for (let b = first; b < last && b < row.hi.length; b++) {
           if (Number.isNaN(row.hi[b])) continue
+          const x0 = Math.max(left, x(b))
+          const x1 = Math.min(right, x(b) + Math.ceil(perBar))
+          if (x1 <= x0) continue
           const y1 = inTop + (1 - row.hi[b]) * (inH - 2)
           const y2 = inTop + (1 - row.lo[b]) * (inH - 2)
-          quads.rect(x(b), y1, Math.ceil(perBar), Math.max(2, y2 - y1 + 2), NOTATION, 0.55 * fade)
+          quads.rect(x0, y1, x1 - x0, Math.max(2, y2 - y1 + 2), NOTATION, 0.55 * fade)
         }
       } else {
         const h = row.pitched ? 3 : clamp(inH / Math.max(1, row.cats.length) - 1, 1.5, 5)
         for (const n of row.notes) {
+          if (n.end < from || n.begin > last) continue
+          const x0 = Math.max(left, x(n.begin))
+          const x1 = Math.min(right, x(Math.min(n.end, bars)))
+          if (x1 <= x0) continue
           const y = inTop + (1 - rise(row, n.key)) * (inH - h)
-          quads.rect(x(n.begin), y, Math.max(1, x(Math.min(n.end, bars)) - x(n.begin) - 0.5), h, NOTATION, 0.55 * fade)
+          quads.rect(x0, y, Math.max(1, x1 - x0 - 0.5), h, NOTATION, 0.55 * fade)
         }
       }
     })
 
     // the bar lines again, over the clips: a bar at the label step, and each bar when they are far enough apart
-    for (let b = 0; b <= bars; b += barStep) quads.rect(x(b), TOP, 1, area, INK_LINE, 0.28)
+    for (let b = firstStep; b <= last; b += barStep) quads.rect(x(b), TOP, 1, area, INK_LINE, 0.28)
     if (perBar >= MINOR_BAR && barStep > 1) {
-      for (let b = 0; b <= bars; b++) if (b % barStep) quads.rect(x(b), TOP, 1, area, INK_LINE, 0.1)
+      for (let b = Math.ceil(from); b <= last; b++) if (b % barStep) quads.rect(x(b), TOP, 1, area, INK_LINE, 0.1)
     }
 
     // looped play: what is outside the loop is dimmed
     const loop = s.loop
     if (loop) {
-      quads.rect(x(0), TOP, Math.max(0, x(loop.from) - x(0)), area, bg, 0.6)
-      quads.rect(x(loop.to), TOP, Math.max(0, x(bars) - x(loop.to)), area, bg, 0.6)
+      const dim = (/** @type {number} */ a, /** @type {number} */ b) => {
+        const x0 = Math.max(left, x(a))
+        const x1 = Math.min(right, x(b))
+        if (x1 > x0) quads.rect(x0, TOP, x1 - x0, area, bg, 0.6)
+      }
+      dim(0, loop.from)
+      dim(loop.to, bars)
     }
     quads.end()
     surface.render()
 
     titleLabels.set(titles)
-    barLabels.set(
-      Array.from({ length: Math.ceil(bars / barStep) }, (_, k) => ({
-        text: String(k * barStep + 1),
-        x: x(k * barStep) + 4,
-      })),
-    )
+    /** @type {import('./labels.js').Label[]} */
+    const numbers = []
+    for (let b = firstStep; b <= last && b < bars; b += barStep)
+      numbers.push({ text: String(Math.round(b) + 1), x: x(b) + 4 })
+    barLabels.set(numbers)
     /** @type {import('./labels.js').Label[]} */
     const seconds = []
     if (s.cps) {
-      const total = bars / s.cps
-      const secStep = niceStep(SEC_STEPS, trackW / total, 64)
-      for (let t = 0; t <= total; t += secStep) {
-        seconds.push({ text: mmss(t).padStart(5, '0:'), x: NAME_W + (t / total) * trackW + 4 })
+      const secStep = niceStep(SEC_STEPS, trackW / (span / s.cps), 64)
+      for (let t = Math.ceil(from / s.cps / secStep) * secStep; t * s.cps <= last; t += secStep) {
+        seconds.push({ text: mmss(t).padStart(5, '0:'), x: x(t * s.cps) + 4 })
       }
     }
     timeLabels.set(seconds)
 
-    els.loopFrom.hidden = els.loopTo.hidden = !loop
+    // the loop's markers, when their bar is in view
+    els.loopFrom.hidden = !loop || loop.from < from || loop.from > last
+    els.loopTo.hidden = !loop || loop.to < from || loop.to > last
     if (loop) {
       els.loopFrom.style.transform = `translateX(${x(loop.from)}px)`
       els.loopTo.style.transform = `translateX(${x(loop.to) - 9}px)`
@@ -211,7 +329,19 @@ export function createTimeline(canvas, getState, els) {
     if (!W) return // not laid out yet (the canvas was just shown)
     const s = getState()
     // a track without BARS shows the playhead and a little past it, in steps
-    const bars = s.bars ?? Math.max(AHEAD, Math.ceil((s.now + AHEAD) / AHEAD) * AHEAD)
+    bars = s.bars ?? Math.max(AHEAD, Math.ceil((s.now + AHEAD) / AHEAD) * AHEAD)
+    at = s.bars ? s.now % s.bars : s.now
+
+    if (s.track !== viewTrack) {
+      viewTrack = s.track // another song starts from the whole of it
+      spanWant = 0
+      from = 0
+    }
+    const span = spanNow()
+    // following: when the playhead runs out of the view (or the loop sends it back), the view moves to it
+    if (follow && span < bars && (at < from || at > from + span * 0.9)) from = at - span * 0.1
+    from = clamp(from, 0, bars - span)
+    timelineView.publish({ follow, zoomed: spanWant > 0, deep: span <= minSpan() })
 
     if (shown && shown.track !== s.track) shown = null // another song: don't show the old one while it is read
     if (!job || job.lanes !== s.lanes || job.bars !== bars) {
@@ -239,6 +369,8 @@ export function createTimeline(canvas, getState, els) {
       shown?.bars ?? bars,
       s.lanes.length,
       scrollY,
+      from,
+      span,
       s.loop?.from,
       s.loop?.to,
       s.muted,
@@ -246,18 +378,27 @@ export function createTimeline(canvas, getState, els) {
     ].join('|')
     if (key !== drawn) {
       drawn = key
-      paint(rows, s.lanes.length, shown?.bars ?? bars, s)
+      paint(rows, s.lanes.length, s, span)
     }
 
-    const at = s.bars ? s.now % s.bars : s.now
     const pos = position(at)
-    const visible = !!shown && at <= shown.bars
+    const visible = !!shown && at <= shown.bars && at >= from && at <= from + span
     els.playhead.hidden = !visible
-    if (visible && shown) {
-      els.playhead.style.transform = `translateX(${NAME_W + (at / shown.bars) * (W - NAME_W - MARGIN)}px)`
-    }
+    if (visible) els.playhead.style.transform = `translateX(${NAME_W + ((at - from) / span) * (W - NAME_W - MARGIN)}px)`
     s.onPosition(pos)
   })
 
-  return frameLoop
+  let detach = () => {}
+  return {
+    start() {
+      addEventListener('keydown', onKey)
+      detach = timelineView.attach(commands)
+      frameLoop.start()
+    },
+    stop() {
+      removeEventListener('keydown', onKey)
+      detach()
+      frameLoop.stop()
+    },
+  }
 }

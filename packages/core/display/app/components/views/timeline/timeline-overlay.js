@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { store, useStore } from '../../../store'
 import { CLIPS } from './timeline.constants.js'
+import { TimelineTools } from './timeline-tools.js'
 import styles from './timeline.styles.js'
 
 /** @typedef {import('./timeline.js').TimelineEls} TimelineEls */
@@ -73,6 +74,7 @@ export function TimelineOverlay({ els, hidden }) {
       <i className={styles.loopFrom} hidden ref={ref('loopFrom')} />
       <i className={styles.loopTo} hidden ref={ref('loopTo')} />
       <div className={styles.foot} ref={ref('time')} />
+      <TimelineTools />
       <i className={styles.playhead} hidden ref={ref('playhead')} />
     </div>
   )

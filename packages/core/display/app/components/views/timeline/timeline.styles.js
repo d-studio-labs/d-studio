@@ -1,5 +1,5 @@
 import { globalStyle, style } from '@vanilla-extract/css'
-import { FOOT, HEAD, NAME_W, RULER, TOP } from './timeline.constants.js'
+import { BOTTOM, FOOT, HEAD, NAME_W, RULER, TOOLS, TOP } from './timeline.constants.js'
 
 // the text and the bands over the timeline canvas, in the same grid cell; it takes no clicks. The
 // bands are opaque, so rows scrolled under the toolbar, the ruler or the foot do not show.
@@ -52,7 +52,7 @@ globalStyle(`${ruler} > span::after`, {
   background: 'var(--ink-dim)',
 })
 
-const foot = style({ ...band, bottom: 0, height: FOOT, background: 'var(--panel)', overflow: 'hidden' })
+const foot = style({ ...band, bottom: TOOLS, height: FOOT, background: 'var(--panel)', overflow: 'hidden' })
 globalStyle(`${foot} > span`, {
   position: 'absolute',
   left: 0,
@@ -73,7 +73,7 @@ globalStyle(`${foot} > span::before`, {
 })
 
 // the clip names: placed by the view, already scrolled
-const titles = style({ position: 'absolute', left: 0, right: 0, top: TOP, bottom: FOOT, overflow: 'hidden' })
+const titles = style({ position: 'absolute', left: 0, right: 0, top: TOP, bottom: BOTTOM, overflow: 'hidden' })
 globalStyle(`${titles} > span`, {
   position: 'absolute',
   left: 0,
@@ -89,7 +89,7 @@ const headers = style({
   position: 'absolute',
   left: 0,
   top: TOP,
-  bottom: FOOT,
+  bottom: BOTTOM,
   width: NAME_W,
   overflow: 'hidden',
   background: 'var(--panel)',
@@ -135,7 +135,7 @@ const playhead = style({
   position: 'absolute',
   left: 0,
   top: HEAD + 4,
-  bottom: FOOT,
+  bottom: BOTTOM,
   width: 1.5,
   background: '#fff',
   willChange: 'transform',
@@ -153,7 +153,40 @@ const playhead = style({
   },
 })
 
+// the zoom and follow buttons, along the bottom; these take clicks
+const tools = style({
+  ...band,
+  bottom: 0,
+  height: TOOLS,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'flex-end',
+  gap: 8,
+  padding: '0 14px',
+  background: 'var(--panel)',
+  borderTop: '1px solid var(--line)',
+  pointerEvents: 'auto',
+})
+const tool = style({
+  minWidth: 30,
+  height: 24,
+  padding: '0 9px',
+  font: 'inherit',
+  color: 'var(--ink-dim)',
+  background: 'transparent',
+  border: '1px solid var(--line)',
+  borderRadius: 6,
+  cursor: 'pointer',
+  selectors: {
+    '&:hover:not(:disabled)': { color: 'var(--ink)' },
+    '&:disabled': { opacity: 0.35, cursor: 'default' },
+    '&[aria-pressed="true"]': { color: 'var(--accent)' },
+  },
+})
+
 export default {
+  tools,
+  tool,
   root,
   toolbar,
   song,
