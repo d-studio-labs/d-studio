@@ -1,4 +1,3 @@
-// @ts-check
 import { useEffect } from 'react'
 import { MODES } from './store/store.types.js'
 import { store } from './store'

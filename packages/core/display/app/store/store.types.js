@@ -1,7 +1,8 @@
 /**
  * @typedef {'lanes' | 'spatial' | 'timeline'} Mode
  *
- * @typedef {import('@strudel/core').Pattern} Pattern
+ * A Strudel pattern, as far as the display uses it.
+ * @typedef {{ queryArc: (begin: number, end: number) => any[] }} Pattern
  *
  * What `d-studio play` POSTs once a second (engine/headless.mjs, relayed by engine/vite-plugin.js).
  * @typedef {object} Engine
@@ -20,6 +21,8 @@
  * @property {string | null} track
  * @property {number | null} bpm
  * @property {string | null} key the track's KEY export
+ * @property {string[]} parts the track's parts, by name
+ * @property {Record<string, string>} laneErrors a part whose pattern throws when queried, by name
  * @property {'waiting' | 'stopped' | 'playing'} state
  * @property {{ text: string, kind: 'ok' | 'error' }} message
  *

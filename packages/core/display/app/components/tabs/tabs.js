@@ -1,4 +1,3 @@
-// @ts-check
 import { MODES } from '../../store/store.types.js'
 import { store, useStore } from '../../store'
 import styles from './tabs.styles.js'

@@ -1,4 +1,3 @@
-// @ts-check
 import { useEffect, useRef } from 'react'
 import { Tabs } from '../tabs'
 import { store, useStore } from '../../store'

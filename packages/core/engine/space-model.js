@@ -1,3 +1,4 @@
+// @ts-nocheck — legacy, typed when it is ported to the React display (#35-#37)
 // ── Space model: where every sounding thing sits around the listener ──
 // A JS port of the placement in superdirt/space.scd (azim, spin, roll, elev, width,
 // sphere, space, glide), driven by the score instead of the audio. Pure functions,

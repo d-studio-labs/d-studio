@@ -1,4 +1,3 @@
-// @ts-check
 import { useSyncExternalStore } from 'react'
 import { store } from './store.js'
 
