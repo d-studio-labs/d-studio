@@ -17,6 +17,7 @@ import {
   MARGIN,
   MINOR_BAR,
   MIN_ROW,
+  METER_TAIL,
   MIN_SPAN,
   NAME_W,
   SEC_STEPS,
@@ -141,8 +142,14 @@ export function createTimeline(canvas, getState, els) {
     for (const row of rows) {
       const el = meterEls.get(row.name)
       if (!el) continue
-      // no field, or a part with no orbit in it: no meter
-      const q = row.orbit !== null && row.orbit < orbits ? Math.round(levels.level(row.orbit) * 64) : -1
+      // no field, or a part with no orbit in it: no meter. The field is measured per orbit, so on an
+      // orbit other parts play on too, a part reads its own level only while it sounds itself
+      const live =
+        row.orbit !== null &&
+        row.orbit < orbits &&
+        (!rows.some((r) => r !== row && r.orbit === row.orbit) ||
+          row.clips.some(([begin, end]) => at >= begin && at < end + METER_TAIL))
+      const q = live ? Math.round(levels.level(/** @type {number} */ (row.orbit)) * 64) : -1
       if (meterShown.get(row.name) === q) continue
       meterShown.set(row.name, q)
       el.hidden = q < 0
