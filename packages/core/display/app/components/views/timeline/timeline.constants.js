@@ -1,0 +1,20 @@
+// The layout, in CSS px. The canvas fills the view; the toolbar, track headers and rulers are DOM
+// laid over it with these same numbers, so the quads and the text line up.
+export const HEAD = 44 // the toolbar: song, time, position, BPM, key
+export const NAME_W = 190 // the track headers
+export const RULER = 26 // the bar numbers
+export const FOOT = 26 // the minutes and seconds
+export const TOP = HEAD + RULER
+export const MARGIN = 14 // right of the last bar
+export const MIN_ROW = 56 // a row never gets shorter; past this many parts the rows scroll
+export const TITLE = 17 // a clip's name, above its notes
+export const AHEAD = 32 // a track without BARS: bars shown past the playhead
+export const DENSE = 6 // under this many px a bar, draw each bar's pitch range instead of its notes
+export const STEP_MS = 8 // query time per frame while a song is being read
+
+// clips are solid, as in a DAW; the first is the purple of the design
+export const CLIPS = ['#6f5bde', '#2f9bb5', '#d1783c', '#4f9d69', '#b5538f', '#9a8a2f', '#5a74d6', '#8a6f5a']
+
+// the first of these that leaves labels `gap` px apart
+export const BAR_STEPS = [1, 2, 4, 8, 16, 32, 64, 128]
+export const SEC_STEPS = [5, 10, 15, 30, 60, 120, 300, 600]

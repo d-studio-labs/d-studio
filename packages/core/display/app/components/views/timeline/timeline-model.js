@@ -1,34 +1,40 @@
-// @ts-nocheck — legacy, typed when it is ported to the React display (#35-#37)
 // ── Timeline model: where each part sounds across the song, and its notes ──
-// Pure (no DOM), so the display and a Node script can both run it.
-import { keyOf } from './key-of.js'
+// Pure (no DOM): the view reads `rows` as they fill in.
+import { keyOf } from '../../../../../engine/key-of.js'
 
 /**
  * @typedef {{ begin: number, end: number, key: number | string }} Note
- * @typedef {{
- *   name: string,
- *   notes: Note[],
- *   clips: [number, number][],
- *   pitched: boolean,
- *   min: number,
- *   max: number,
- *   cats: string[],
- *   lo: Float32Array,
- *   hi: Float32Array,
- *   error: string | null,
- *   ready: boolean,
- * }} Row
+ *
+ * @typedef {object} Row
+ * @property {string} name
+ * @property {Note[]} notes
+ * @property {[number, number][]} clips runs of contiguous bars that hold an event
+ * @property {boolean} pitched every key is a pitch (else sample names)
+ * @property {number} min lowest pitch
+ * @property {number} max highest pitch
+ * @property {string[]} cats sample names, sorted
+ * @property {Float32Array} lo per bar, the lowest `rise` (NaN where empty)
+ * @property {Float32Array} hi per bar, the highest `rise` (NaN where empty)
+ * @property {string | null} error why the part could not be queried
+ * @property {boolean} ready every bar is queried (or it failed)
  */
 
-/** The 0..1 height of a key in its row (1 is the top): pitch by range, sample names by order. */
+/**
+ * The 0..1 height of a key in its row (1 is the top): pitch by range, sample names by order.
+ *
+ * @param {Row} row
+ * @param {number | string} key
+ * @returns {number}
+ */
 export const rise = (row, key) => {
-  if (row.pitched) return row.max > row.min ? (key - row.min) / (row.max - row.min) : 0.5
+  if (row.pitched) return row.max > row.min ? (Number(key) - row.min) / (row.max - row.min) : 0.5
   const n = row.cats.length
   return n > 1 ? 1 - row.cats.indexOf(String(key)) / (n - 1) : 0.5
 }
 
 const CHUNK = 4 // bars per query
 
+/** @param {string} name @param {number} bars @returns {Row} */
 const blank = (name, bars) => ({
   name,
   notes: [],
@@ -43,13 +49,18 @@ const blank = (name, bars) => ({
   ready: false,
 })
 
-/** Everything derived from a row's notes, once all its bars are queried. */
+/**
+ * Everything derived from a row's notes, once all its bars are queried.
+ *
+ * @param {Row} row
+ * @param {number} bars
+ */
 function finish(row, bars) {
   row.pitched = row.notes.length > 0 && row.notes.every((n) => typeof n.key === 'number')
   for (const n of row.notes) {
     if (row.pitched) {
-      row.min = Math.min(row.min, n.key)
-      row.max = Math.max(row.max, n.key)
+      row.min = Math.min(row.min, /** @type {number} */ (n.key))
+      row.max = Math.max(row.max, /** @type {number} */ (n.key))
     } else if (!row.cats.includes(String(n.key))) row.cats.push(String(n.key))
   }
   if (!row.pitched) row.cats.sort()
@@ -83,7 +94,7 @@ function finish(row, bars) {
  * it covers. Every event counts, gain 0 included. `lo`/`hi` are per-bar min and max of
  * `rise` (NaN where empty), for a zoomed-out summary.
  *
- * @param {[string, import('@strudel/core').Pattern][]} lanes
+ * @param {[string, import('../../../store/store.types.js').Pattern][]} lanes
  * @param {number} bars
  * @returns {{ rows: Row[], done: boolean, step: (ms: number) => void }}
  */
@@ -108,7 +119,7 @@ export function createScan(lanes, bars) {
           from += CHUNK
         } catch (err) {
           row.notes = []
-          row.error = err.message
+          row.error = /** @type {Error} */ (err).message
           from = bars
         }
         if (from >= bars) {
@@ -120,11 +131,4 @@ export function createScan(lanes, bars) {
       }
     },
   }
-}
-
-/** All of it at once (scripts, tests). */
-export function scan(lanes, bars) {
-  const s = createScan(lanes, bars)
-  s.step(Infinity)
-  return s.rows
 }

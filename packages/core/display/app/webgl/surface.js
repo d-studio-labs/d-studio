@@ -43,7 +43,12 @@ export function createSurface(canvas, { maxDpr = 2 } = {}) {
     size.height = height
     listeners.forEach((fn) => fn(size))
   }
-  new ResizeObserver(resize).observe(canvas)
+  // sizing the canvas inside the observer's callback would make the browser report a resize loop
+  let pending = 0
+  new ResizeObserver(() => {
+    cancelAnimationFrame(pending)
+    pending = requestAnimationFrame(resize)
+  }).observe(canvas)
 
   return {
     renderer,

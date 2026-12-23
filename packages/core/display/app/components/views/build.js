@@ -3,11 +3,16 @@
 // shown view runs; spatial (and ogl) and the timeline load when first shown.
 import { store } from '../../store'
 import { createLanes } from './lanes'
+import { createTimeline } from './timeline'
 
 /** @typedef {import('./views.types.js').View} View */
 /** @typedef {import('../../store/store.types.js').Mode} Mode */
 
-/** @typedef {{ bars: HTMLElement | null }} Overlays the DOM the views write into */
+/**
+ * @typedef {object} Overlays the DOM the views write into
+ * @property {HTMLElement | null} bars lanes: the bar numbers
+ * @property {Partial<Record<keyof import('./timeline/timeline.js').TimelineEls, HTMLElement | null>>} timeline
+ */
 
 /** @type {Record<Mode, (canvas: HTMLCanvasElement, overlays: Overlays) => Promise<View>>} */
 const make = {
@@ -25,28 +30,26 @@ const make = {
     })
   },
 
-  timeline: async (canvas) => {
-    const { createTimeline } = await import('../../../../engine/timeline.js')
-    return createTimeline(canvas, () => {
-      const s = store.frame()
-      const { track, bpm, key } = store.getSnapshot()
-      const engine = store.engine()
-      return {
-        lanes: s.lanes,
-        track,
-        title: track ?? '',
-        time: store.readout.time,
-        bpm,
-        key,
-        now: s.now,
-        bars: store.meta().bars ?? engine?.bars ?? null,
-        cps: store.cps(),
-        loop: engine?.loop ?? null,
-        muted: engine?.muted ?? null,
-        onPosition: store.setBar,
-      }
-    })
-  },
+  timeline: async (canvas, { timeline }) =>
+    createTimeline(
+      canvas,
+      () => {
+        const s = store.frame()
+        const engine = store.engine()
+        return {
+          lanes: s.lanes,
+          track: store.getSnapshot().track,
+          now: s.now,
+          bars: store.meta().bars ?? engine?.bars ?? null,
+          cps: store.cps(),
+          loop: engine?.loop ?? null,
+          muted: store.getSnapshot().muted,
+          onPosition: store.setBar,
+          onError: store.setLaneError,
+        }
+      },
+      /** @type {import('./timeline/timeline.js').TimelineEls} */ (timeline),
+    ),
 }
 
 /** @type {Partial<Record<Mode, Promise<View>>>} */

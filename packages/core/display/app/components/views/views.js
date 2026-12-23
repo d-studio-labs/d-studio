@@ -3,6 +3,7 @@ import { MODES } from '../../store/store.types.js'
 import { useStore } from '../../store'
 import { viewFor } from './build.js'
 import { LaneLabels } from './lanes'
+import { TimelineOverlay } from './timeline'
 import styles from './views.styles.js'
 
 /**
@@ -14,12 +15,13 @@ export function Views() {
   const { mode } = useStore()
   const canvases = useRef(/** @type {Record<string, HTMLCanvasElement | null>} */ ({}))
   const bars = useRef(/** @type {HTMLDivElement | null} */ (null))
+  const timeline = useRef(/** @type {import('./build.js').Overlays['timeline']} */ ({}))
 
   useEffect(() => {
     let live = true
     const canvas = canvases.current[mode]
     if (!canvas) return
-    const view = viewFor(mode, canvas, { bars: bars.current })
+    const view = viewFor(mode, canvas, { bars: bars.current, timeline: timeline.current })
     view.then((v) => live && v.start())
     return () => {
       live = false
@@ -41,6 +43,7 @@ export function Views() {
         />
       ))}
       <LaneLabels barsRef={bars} hidden={mode !== 'lanes'} />
+      <TimelineOverlay els={timeline} hidden={mode !== 'timeline'} />
     </>
   )
 }
