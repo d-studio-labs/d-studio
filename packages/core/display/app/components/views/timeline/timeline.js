@@ -4,6 +4,7 @@
 // notes, grid and the dimming outside a loop are quads in one draw call, rebuilt only when
 // something they show changes. The text (toolbar, track headers, rulers, clip names), the loop
 // markers and the playhead are DOM (timeline-overlay.js), placed with the same constants.
+import { createLevels } from '../../../../../engine/levels.js'
 import { mmss, position } from '../../../../../engine/time.js'
 import { createLoop, createQuads, createSurface, cssColor, parseColor } from '../../../webgl'
 import { createLabels } from './labels.js'
@@ -32,6 +33,7 @@ import { timelineView } from './timeline-view.js'
  * @property {[string, import('../../../store/store.types.js').Pattern][]} lanes
  * @property {string | null} track
  * @property {number} now the song bar
+ * @property {ArrayLike<number> | null} field SuperCollider's measured sound field, or null when none is arriving
  * @property {number | null} bars the track's BARS, if it has one
  * @property {number} cps
  * @property {{ from: number, to: number } | null} loop
@@ -108,6 +110,45 @@ export function createTimeline(canvas, getState, els) {
   surface.onResize(() => {
     drawn = ''
   })
+
+  // each part's level, in its track header: from the measured field, on the orbit the part plays on
+  const levels = createLevels()
+  let lastTime = 0
+  /** @type {Map<string, HTMLElement>} */
+  let meterEls = new Map()
+  /** @type {TimelineFrame['lanes'] | null} */
+  let metersFor = null
+  /** @type {Map<string, number>} what each meter shows now, in 64ths; -1 when it is hidden */
+  const meterShown = new Map()
+
+  /**
+   * @param {import('./timeline-model.js').Row[]} rows
+   * @param {TimelineFrame} s
+   * @param {number} time
+   */
+  function paintMeters(rows, s, time) {
+    const dt = Math.min(0.1, Math.max(0, (time - lastTime) / 1000))
+    lastTime = time
+    const orbits = s.field ? levels.update(s.field, dt) : 0
+    if (metersFor !== s.lanes || rows.some((r) => !meterEls.get(r.name)?.isConnected)) {
+      metersFor = s.lanes
+      meterEls = new Map()
+      meterShown.clear()
+      for (const el of /** @type {NodeListOf<HTMLElement>} */ (els.root.querySelectorAll('[data-meter]'))) {
+        meterEls.set(el.dataset.meter ?? '', el)
+      }
+    }
+    for (const row of rows) {
+      const el = meterEls.get(row.name)
+      if (!el) continue
+      // no field, or a part with no orbit in it: no meter
+      const q = row.orbit !== null && row.orbit < orbits ? Math.round(levels.level(row.orbit) * 64) : -1
+      if (meterShown.get(row.name) === q) continue
+      meterShown.set(row.name, q)
+      el.hidden = q < 0
+      if (q >= 0) /** @type {HTMLElement} */ (el.firstElementChild).style.transform = `scaleX(${q / 64})`
+    }
+  }
 
   const minSpan = () => Math.min(MIN_SPAN, bars)
   const spanNow = () => (spanWant ? clamp(spanWant, minSpan(), bars) : bars)
@@ -324,7 +365,7 @@ export function createTimeline(canvas, getState, els) {
     }
   }
 
-  const frameLoop = createLoop(() => {
+  const frameLoop = createLoop((time) => {
     const { width: W, height: H } = surface.size
     if (!W) return // not laid out yet (the canvas was just shown)
     const s = getState()
@@ -380,6 +421,8 @@ export function createTimeline(canvas, getState, els) {
       drawn = key
       paint(rows, s.lanes.length, s, span)
     }
+
+    paintMeters(rows, s, time)
 
     const pos = position(at)
     const visible = !!shown && at <= shown.bars && at >= from && at <= from + span

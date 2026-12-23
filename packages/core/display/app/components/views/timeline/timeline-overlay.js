@@ -49,6 +49,9 @@ export function TimelineOverlay({ els, hidden }) {
                 {name === muted && <small className={styles.tag}>live keys</small>}
                 {partErrors[name] && <small className={styles.error}>{partErrors[name]}</small>}
               </span>
+              <span className={styles.meter} data-meter={name} hidden>
+                <i style={{ background: CLIPS[i % CLIPS.length] }} />
+              </span>
             </div>
           ))}
         </div>

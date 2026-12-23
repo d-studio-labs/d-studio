@@ -244,6 +244,16 @@ follows `d-studio play`, including a `--from`/`--to` loop (marked on the ruler).
 position as `bar.beat.16th`, the BPM, 4/4 and the track's `KEY`. With more parts than fit (a row is at least 56 px)
 the rows scroll with the mouse wheel. A track with no `BARS` shows the playhead and 32 bars past it.
 
+**Zoom and follow.** Ctrl/cmd + wheel (or a trackpad pinch) zooms round the pointer, down to 4 bars across; the
+`+` and `-` buttons and keys zoom round the playhead, and `0` (or `fit`) shows the whole song again. Shift + wheel
+(or a sideways swipe) moves along the song. `f` (or `follow`) keeps the playhead in view: when it reaches the right
+edge the view jumps to put it near the left, and it also follows a loop back to its start. Moving by hand turns
+follow off. A new track starts from the whole song.
+
+**Level meters.** With SuperDirt running, each part's header carries a thin level bar: the part's sound as measured
+on its orbit (the first orbit its events use), smoothed like the spatial legend's. Parts on one orbit share a meter.
+With no field arriving (`dirt` not running), the bars are not shown: nothing is guessed from the score.
+
 ### The spatial view
 
 The **spatial** tab (key `2`, or `#spatial`) shows the sound field

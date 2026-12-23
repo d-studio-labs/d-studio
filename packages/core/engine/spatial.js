@@ -6,11 +6,10 @@
 // space-model.js, i.e. from the score, not the audio.
 import { Renderer, Camera, Transform, Geometry, Program, Mesh, Orbit, Vec3 } from 'ogl'
 import { collect, orbitSettings, glide, sources } from './space-model.js'
+import { FORGET, MAX_ORBITS, createLevels } from './levels.js'
 
 const POINTS = 90000
 const MAX_SOURCES = 64
-const MAX_ORBITS = 16 // an orbit's field is the ten products of W X Y Z (space.scd's \dstudio_field)
-const RELEASE = 0.45 // seconds a hit stays lit after its sound is gone
 const GREY = [0.5, 0.5, 0.5]
 const WHITE = [1, 1, 1]
 const BEHIND = 16 // cycles of history an orbit's last settings are looked up in
@@ -744,9 +743,9 @@ export function createSpatial(canvas, getState, ui) {
   // per orbit, from the measured field: its level with a release of its own (a kick
   // hits and dies away over a fraction of a second, a pad stays), the direction it
   // last had while it was loud, and the loudest it's been lately
-  const env = new Float32Array(MAX_ORBITS)
+  const levels = createLevels() // each orbit's level and the loudest it's been lately (levels.js)
+  const { env, loud } = levels
   const shape = new Float32Array(MAX_ORBITS * 10)
-  const loud = new Float32Array(MAX_ORBITS).fill(1e-6)
   const slow = new Float32Array(MAX_ORBITS) // its level a second or two ago
   const hit = new Float32Array(MAX_ORBITS) // 1 on a hit, fading over a third of a second
   const register = new Float32Array(MAX_ORBITS * 3).fill(1 / 3) // its share of power in the low, mid, high bands
@@ -838,16 +837,13 @@ export function createSpatial(canvas, getState, ui) {
       const f = uniforms.uField.value
       // per orbit ten field products, then (after all orbits) three band powers: low, mid, high
       const total13 = Math.floor(field.length / 13)
-      const orbits = Math.min(MAX_ORBITS, total13)
-      const release = Math.exp(-dt / RELEASE)
-      const forget = Math.exp(-dt / 10)
+      const orbits = levels.update(field, dt) // each orbit's power, level and loudest (levels.js)
+      const forget = Math.exp(-dt / FORGET)
       const decay = new Array(orbits)
       let total = 0
       for (let o = 0; o < orbits; o++) {
         const at = o * 10
-        // W, X, Y, Z powers: indices 0, 4, 7, 9 of an orbit's ten products
-        const power = field[at] + field[at + 4] + field[at + 7] + field[at + 9]
-        env[o] = Math.max(power, env[o] * release)
+        const power = levels.power[o]
         // while it's sounding the shape follows it; as it dies away the shape stays
         if (power > env[o] * 0.5 && power > 1e-12) for (let i = 0; i < 10; i++) shape[at + i] = field[at + i] / power
         // its register: the share of its power below 200 Hz, 200–2000 and above, kept like the shape
@@ -856,7 +852,6 @@ export function createSpatial(canvas, getState, ui) {
           const sum = field[bands] + field[bands + 1] + field[bands + 2]
           if (sum > 1e-12) for (let b = 0; b < 3; b++) register[o * 3 + b] = field[bands + b] / sum
         }
-        loud[o] = Math.max(loud[o] * forget, env[o], 1e-6)
         // a hit is a jump above where the part has been lately; a steady sound never is one
         hit[o] = Math.max(hit[o] * Math.exp(-dt / 0.35), Math.min(1, ((power - slow[o]) / loud[o]) * 3))
         slow[o] += (power - slow[o]) * (1 - Math.exp(-dt / 1.5))
