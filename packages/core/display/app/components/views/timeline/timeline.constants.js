@@ -19,8 +19,9 @@ export const DENSE = 6 // under this many px a bar, draw each bar's pitch range 
 export const STEP_MS = 8 // query time per frame while a song is being read
 export const METER_TAIL = 1 // bars a part's meter stays live after its last note, where its orbit is shared
 
-// clips are solid, as in a DAW; the first is the purple of the design
-export const CLIPS = ['#6f5bde', '#2f9bb5', '#d1783c', '#4f9d69', '#b5538f', '#9a8a2f', '#5a74d6', '#8a6f5a']
+// clips are solid, as in a DAW; the first is the purple of the design. Each is a hue at about 70% of the saturation
+// it had (same lightness), so a screenful of parts is quiet enough for the dark page and the notes and labels on them
+export const CLIPS = ['#7d6fca', '#438fa1', '#bb7c52', '#5b916d', '#a6628c', '#8a7f3f', '#6d7fc3', '#837061']
 
 // the first of these that leaves labels `gap` px apart
 export const BAR_STEPS = [1, 2, 4, 8, 16, 32, 64, 128]
