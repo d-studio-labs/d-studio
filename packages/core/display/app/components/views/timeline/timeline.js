@@ -18,6 +18,7 @@ import {
   DRAG_PX,
   MARKER_GRAB,
   RULER,
+  SCRUB_MS,
   MINOR_BAR,
   MIN_ROW,
   METER_TAIL,
@@ -143,11 +144,14 @@ export function createTimeline(canvas, getState, els) {
   // the song, so there is nothing to pick there. A move under DRAG_PX is a click, and seeks, and so is a drag that
   // picks nothing: the browser's click lands where the pointer is let go. After a drag that does pick, that click
   // is dropped, so such a drag never also seeks.
+  // A drag that does not pick (`picks` off) scrubs: the playhead follows the pointer bar by bar and the engine is
+  // asked to seek there (`scrub`), at most every SCRUB_MS with the latest bar sent last, and once more where the
+  // pointer is let go. That drag's own click is dropped: a second seek to the same bar would restart the sound.
   // A press on one of the loop's markers takes hold of it instead (`grab`): the marker follows the pointer to the
   // nearest bar line, and the other marker stays where it is (`anchor`). Past the other marker the range turns
   // round, as a drag does, and the two never meet: a range is at least one bar. The marker keeps the distance
   // between its bar line and where it was grabbed (`off`), so it moves exactly as far as the pointer does.
-  /** @type {{ x: number, bar: number, x1: number, lo: number, hi: number, moved: boolean, cancelled: boolean, picks: boolean, grab: 'from' | 'to' | null, anchor: number, off: number } | null} */
+  /** @type {{ x: number, bar: number, x1: number, lo: number, hi: number, moved: boolean, cancelled: boolean, picks: boolean, grab: 'from' | 'to' | null, anchor: number, off: number, scrub: number | null, sent: number | null, sentAt: number, timer: ReturnType<typeof setTimeout> | 0 } | null} */
   let drag = null
   let dropClick = false
   /** the drag that is being shown, if there is one */
@@ -190,6 +194,25 @@ export function createTimeline(canvas, getState, els) {
     return { lo: Math.min(line, d.anchor), hi: Math.max(line, d.anchor) }
   }
 
+  /** @param {number} clientX @returns {number} the bar a scrub shows and seeks to: under the pointer, inside the loop */
+  const scrubBar = (clientX) => {
+    const loop = latest?.loop
+    return clamp(barAt(clientX), loop?.from ?? 0, (loop?.to ?? bars) - 1)
+  }
+  /** @param {NonNullable<typeof drag>} d ask for the bar the scrub is on, now if it is long enough since the last */
+  const scrubSend = (d) => {
+    if (d.timer) return // one is waiting: it sends whatever bar the scrub is on by then
+    const wait = d.sentAt + SCRUB_MS - performance.now()
+    const send = () => {
+      d.timer = 0
+      if (drag !== d || d.scrub === null || d.scrub === d.sent) return
+      d.sent = d.scrub
+      d.sentAt = performance.now()
+      latest?.onSeek(d.scrub)
+    }
+    if (wait <= 0) send()
+    else d.timer = setTimeout(send, wait)
+  }
   /** @param {MouseEvent} e */
   const onRulerClick = (e) => {
     if (dropClick) return
@@ -216,6 +239,10 @@ export function createTimeline(canvas, getState, els) {
       grab,
       anchor,
       off,
+      scrub: null,
+      sent: null,
+      sentAt: 0,
+      timer: 0,
     }
     canvas.setPointerCapture(e.pointerId)
   }
@@ -224,15 +251,31 @@ export function createTimeline(canvas, getState, els) {
     if (drag) {
       drag.x1 = e.clientX
       if (Math.abs(e.clientX - drag.x) >= DRAG_PX) drag.moved = true
+      if (drag.moved && !drag.picks) {
+        const bar = scrubBar(e.clientX)
+        if (bar !== drag.scrub) {
+          drag.scrub = bar
+          scrubSend(drag)
+        }
+      }
     }
     canvas.style.cursor = dragging() || (!drag && markerAt(e)) ? 'ew-resize' : rulerBar(e) === null ? '' : 'pointer'
   }
   const onPointerCancel = () => {
-    drag = null
+    if (drag?.timer) clearTimeout(drag.timer)
+    drag = null // a scrub keeps the seek it made last
   }
   const onPointerUp = () => {
     const d = drag
     drag = null
+    if (d?.timer) clearTimeout(d.timer)
+    if (d?.moved && !d.picks) {
+      // a scrub ends where it is let go; its click would seek there a second time
+      dropClick = true
+      setTimeout(() => (dropClick = false))
+      if (d.scrub !== null && d.scrub !== d.sent) latest?.onSeek(d.scrub)
+      return
+    }
     if (!d?.moved || !d.picks) return // no range to pick: the click that follows seeks, where the pointer is let go
     dropClick = true
     setTimeout(() => (dropClick = false)) // the click comes in this same dispatch: gone before the next task
@@ -590,9 +633,12 @@ export function createTimeline(canvas, getState, els) {
 
     paintMeters(rows, s, time)
 
-    const visible = !!shown && at <= shown.bars && at >= from && at <= from + span
+    // a scrub shows the playhead where the pointer has taken it, without waiting for the engine's next clock
+    const head = drag?.scrub != null && !drag.picks ? drag.scrub : at
+    const visible = !!shown && head <= shown.bars && head >= from && head <= from + span
     els.playhead.hidden = !visible
-    if (visible) els.playhead.style.transform = `translateX(${NAME_W + ((at - from) / span) * (W - NAME_W - MARGIN)}px)`
+    if (visible)
+      els.playhead.style.transform = `translateX(${NAME_W + ((head - from) / span) * (W - NAME_W - MARGIN)}px)`
   })
 
   let detach = () => {}
@@ -615,6 +661,7 @@ export function createTimeline(canvas, getState, els) {
       canvas.removeEventListener('pointerup', onPointerUp)
       canvas.removeEventListener('pointercancel', onPointerCancel)
       canvas.style.cursor = ''
+      if (drag?.timer) clearTimeout(drag.timer)
       drag = null
       removeEventListener('keydown', onEscape, true)
       removeEventListener('keydown', onKey)

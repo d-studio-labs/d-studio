@@ -629,7 +629,10 @@ const ask = async () => {
     const batch = await fetch(CONTROL, { headers: { 'x-d-studio': '1' }, signal: AbortSignal.timeout(500) })
       .then((res) => (res.ok ? res.json() : []))
       .catch(() => [])
-    for (const request of batch) {
+    // A drag on the ruler sends a seek each time it enters a bar, faster than the engine can pause and resume. Seeks
+    // that follow each other are one: the last, which is where the pointer is. Anything between two seeks stays.
+    for (const [i, request] of batch.entries()) {
+      if (request.command === 'seek' && batch[i + 1]?.command === 'seek') continue
       try {
         await COMMANDS[request.command]?.(request)
       } catch (err) {
