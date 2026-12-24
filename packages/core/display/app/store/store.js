@@ -78,17 +78,19 @@ function now() {
 }
 
 /**
- * Ask `d-studio play` to play or pause. Only to an engine that is heard: nothing is sent to wait for one.
- * The answer is the engine's next post (the page learns what happened from the clock, as for everything else).
+ * Ask `d-studio play` to play, pause or move to a song bar. Only to an engine that is heard: nothing is sent to
+ * wait for one. The answer is the engine's next post (the page learns what happened from the clock, as for
+ * everything else).
  *
- * @param {'play' | 'pause'} command
+ * @param {'play' | 'pause' | 'seek'} command
+ * @param {number} [bar] for a seek: the song bar (0 is the first)
  */
-function ask(command) {
+function ask(command, bar) {
   if (!alive()) return
   fetch('/__control', {
     method: 'POST',
     headers: { 'x-d-studio': '1', 'content-type': 'application/json' },
-    body: JSON.stringify({ command }),
+    body: JSON.stringify(bar === undefined ? { command } : { command, bar }),
   }).catch(() => {})
 }
 
@@ -204,11 +206,18 @@ export const store = {
   cps: cpsOf,
   /** The measured sound field (60 Hz), or null when none arrived in the last half second. */
   field: () => (field && performance.now() - field.at < 500 ? field.v : null),
-  /** The transport: play and pause the engine, whichever it is doing now; `toggle` follows the shown state. */
+  /**
+   * The transport: play and pause the engine, whichever it is doing now (`toggle` follows the shown state), move
+   * it to a song bar, or back to the start (the loop's first bar, in a loop). A seek while paused moves the
+   * playhead only; the engine ignores a bar outside its loop.
+   */
   transport: {
     play: () => ask('play'),
     pause: () => ask('pause'),
     toggle: () => ask(snapshot.state === 'playing' ? 'pause' : 'play'),
+    /** @param {number} bar */
+    seek: (bar) => ask('seek', bar),
+    rewind: () => ask('seek', engine?.loop?.from ?? 0),
   },
   /** The engine's own words, while it is heard. */
   engine: () => (alive() ? engine : null),

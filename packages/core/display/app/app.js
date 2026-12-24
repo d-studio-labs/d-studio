@@ -8,7 +8,8 @@ import styles from './app.styles.js'
 
 /**
  * The display: the timeline and the sound field for whatever `d-studio play` is playing. No audio here:
- * SuperDirt plays, this page follows its clock. The one control is the transport (play and pause, space).
+ * SuperDirt plays, this page follows its clock. The one control is the transport: play and pause with space,
+ * rewind with Home, and a click on the timeline's bar ruler to seek.
  *
  * @returns {import('react').ReactElement}
  */
@@ -21,6 +22,10 @@ export function App() {
       if (e.key === ' ' && !(e.target instanceof Element && e.target.closest('button, input, textarea, select'))) {
         e.preventDefault()
         store.transport.toggle()
+      }
+      if (e.key === 'Home') {
+        e.preventDefault()
+        store.transport.rewind()
       }
       const mode = MODES[Number(e.key) - 1]
       if (mode) store.setMode(mode)

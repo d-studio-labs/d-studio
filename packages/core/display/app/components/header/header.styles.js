@@ -16,6 +16,8 @@ const brand = style({ fontFamily: 'var(--sans)', fontWeight: 700, fontSize: 13 }
 const mono = { fontFamily: 'var(--mono)' }
 // the transport is the middle column; the time and the position hang off its sides, so it stays centred
 const center = style({ position: 'relative', display: 'grid', placeItems: 'center' })
+// the readouts keep clear of the rewind button on one side, and of the loop button (#58) on the other
+const READOUT_GAP = 70
 const readout = style({
   ...mono,
   position: 'absolute',
@@ -24,8 +26,8 @@ const readout = style({
   whiteSpace: 'nowrap',
   fontVariantNumeric: 'tabular-nums',
 })
-const time = style([readout, { right: '100%', marginRight: 32 }])
-const position = style([readout, { left: '100%', marginLeft: 32 }])
+const time = style([readout, { right: '100%', marginRight: READOUT_GAP }])
+const position = style([readout, { left: '100%', marginLeft: READOUT_GAP }])
 const transport = style({
   display: 'grid',
   placeItems: 'center',
@@ -43,6 +45,11 @@ const transport = style({
   },
 })
 globalStyle(`${transport} svg`, { fill: 'currentColor' })
+// rewind: the same round button, hung off the left of play so play stays on the exact middle
+const rewind = style([
+  transport,
+  { position: 'absolute', right: '100%', marginRight: 10, top: '50%', transform: 'translateY(-50%)' },
+])
 const tempo = style({ ...mono, display: 'flex', gap: 24, alignItems: 'center', justifyContent: 'flex-end' })
 
 // the master's peak and loudness: kept in the layout while nothing arrives, so the tempo beside it stays
@@ -51,11 +58,11 @@ const meter = style({
   fontVariantNumeric: 'tabular-nums',
   visibility: 'hidden',
   selectors: { '&[data-live="1"]': { visibility: 'visible' } },
-  '@media': { '(max-width: 1000px)': { display: 'none' } },
+  '@media': { '(max-width: 1150px)': { display: 'none' } },
 })
 // the labels set their own colour, so the lit state has to reach them, not the pill
 globalStyle(`${meter}[data-limiting="1"] > span`, { color: 'var(--accent)' })
 const unit = style({ color: 'var(--ink-dim)' })
 const value = style({ display: 'inline-block', minWidth: '5ch', textAlign: 'right' })
 
-export default { root, song, brand, time, position, center, transport, tempo, meter, unit, value }
+export default { root, song, brand, time, position, center, transport, rewind, tempo, meter, unit, value }
