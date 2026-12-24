@@ -50,6 +50,9 @@ if (cliLoop && !(cliLoop.to > cliLoop.from)) {
 let loop = cliLoop
 // the loop is the whole song, so a save that changes the track's BARS changes it too
 let wholeSong = false
+// the bars dragged out on the display's ruler, until they are cleared: they are what the loop button turns on, ahead
+// of --from/--to and of the whole song. Lost when `play` stops: nothing is written to the track
+let region = null
 
 // with no track named on the command line: tracks/.default (one line, the
 // track's folder name), if a project sets one, else whichever sorts first
@@ -80,6 +83,7 @@ const display = {
   bars: null,
   loop,
   loopable: false,
+  region: null, // the bars dragged on the ruler, until they are cleared
   muted: null,
   playing: false,
   anchor: null,
@@ -224,7 +228,7 @@ const seek = async (bar) => {
 let loaded = null
 const looped = (p) => (loop ? p.ribbon(loop.from, loop.to - loop.from) : p)
 // what the loop button turns on: the --from/--to range if there was one, else the whole song if the track says how long
-const loopable = () => cliLoop ?? (loaded?.bars ? { from: 0, to: loaded.bars } : null)
+const loopable = () => region ?? cliLoop ?? (loaded?.bars ? { from: 0, to: loaded.bars } : null)
 
 const apply = (track) => {
   loaded = track
@@ -232,7 +236,17 @@ const apply = (track) => {
     loop = track.bars ? { from: 0, to: track.bars } : null
     wholeSong = !!loop
   }
+  // a save that shortens the song: the dragged bars are cut to it, or gone when none of them are left
+  if (region && track.bars && region.to > track.bars) {
+    const was = region
+    region = was.from < track.bars ? { from: was.from, to: track.bars } : null
+    if (loop?.from === was.from && loop.to === was.to) {
+      loop = region ?? loopable()
+      wholeSong = !region && !!loop && !cliLoop
+    }
+  }
   display.loop = loop
+  display.region = region
   display.loopable = !!loopable()
   display.bpm = track.bpm
   display.bars = track.bars
@@ -247,12 +261,11 @@ const apply = (track) => {
   return scheduler.setPattern(pattern)
 }
 
-// Turn the loop on or off, playing or not. The song carries on from the bar it stands on (what the scheduler has
-// sent is never sent again, and nothing is skipped); a loop it stands outside of starts at the loop's first bar.
-// Notes already sent or ringing ring out, as for a pause. Nothing to turn on (no --from/--to, no BARS): ignored.
-const setLoop = async (on) => {
-  const next = on ? loopable() : null
-  if (on && !next) return
+// Put the loop on the bars `next`, or off (null), playing or not. The song carries on from the bar it stands on (what
+// the scheduler has sent is never sent again, and nothing is skipped); a loop it stands outside of starts at the
+// loop's first bar. Notes already sent or ringing ring out, as for a pause.
+const moveLoop = async (next) => {
+  wholeSong = !!next && !region && !cliLoop
   if (next ? loop?.from === next.from && loop.to === next.to : !loop) return
   const wasPlaying = scheduler.started
   const at = songBar(wasPlaying ? scheduler.lastEnd : held, loop) // the song bar everything before is sent for
@@ -262,13 +275,42 @@ const setLoop = async (on) => {
     scheduler.stop()
   }
   loop = next
-  wholeSong = !!next && !cliLoop
   await apply(loaded)
   held = cycleOf(!loop || (at >= loop.from && at < loop.to) ? at : loop.from)
   console.log(loop ? `🔁 ${clock()} looping bars ${loop.from}–${loop.to}` : `➡ ${clock()} loop off, playing on`)
   if (wasPlaying) return resume()
   display.held = held
   show()
+}
+
+// The loop button: on goes to the bars loopable() names. Nothing to turn on (no dragged bars, no --from/--to, no
+// BARS): ignored.
+const setLoop = async (on) => {
+  const next = on ? loopable() : null
+  if (on && !next) return
+  return moveLoop(next)
+}
+
+// Loop these bars, dragged on the display's ruler: the loop goes on at them, and stays theirs until they are
+// cleared. A range that is no range, or runs past the song's BARS, is ignored. (A track with no BARS has no end
+// to run past: --from/--to loops one too.)
+const setRegion = async ({ from, to }) => {
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to <= from) return
+  if (loaded?.bars && to > loaded.bars) return
+  region = { from, to }
+  await moveLoop(region)
+  display.region = region
+  show()
+}
+
+// Forget the dragged bars. A loop that was on them goes back to what the button had before (--from/--to, else the
+// whole song); a loop that was off stays off.
+const clearRegion = async () => {
+  if (!region) return
+  region = null
+  display.region = null
+  if (!loop) return show()
+  await moveLoop(loopable())
 }
 
 // ── Live keys: sent straight away, not through the schedule ──
@@ -551,6 +593,8 @@ const COMMANDS = {
   pause: () => pause(),
   seek: ({ bar }) => seek(bar),
   loop: ({ on }) => setLoop(on),
+  region: (bars) => setRegion(bars),
+  clearRegion: () => clearRegion(),
 }
 let asking = false
 const ask = async () => {

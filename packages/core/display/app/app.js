@@ -28,6 +28,8 @@ export function App() {
         store.transport.rewind()
       }
       if (e.key === 'r') store.transport.toggleLoop() // not l: that is the spatial view's low camera
+      // a drag on the timeline's ruler that Escape cancels has been told so (preventDefault): it is not also a clear
+      if (e.key === 'Escape' && !e.defaultPrevented && store.engine()?.region) store.transport.clearRegion()
       const mode = MODES[Number(e.key) - 1]
       if (mode) store.setMode(mode)
     }

@@ -15,6 +15,7 @@ import {
   CLIPS,
   DENSE,
   MARGIN,
+  DRAG_PX,
   RULER,
   MINOR_BAR,
   MIN_ROW,
@@ -42,6 +43,7 @@ import { timelineView } from './timeline-view.js'
  * @property {string | null} muted the part only the keys play
  * @property {(name: string, error: string | null) => void} onError
  * @property {(bar: number) => void} onSeek ask the engine to move to this song bar (a click on the ruler)
+ * @property {(from: number, to: number) => void} onRegion ask the engine to loop these bars (a drag on the ruler)
  *
  * @typedef {object} TimelineEls the DOM the view writes into (timeline-overlay.js)
  * @property {HTMLElement} root gets `--row-h` and `--scroll`
@@ -113,24 +115,74 @@ export function createTimeline(canvas, getState, els) {
   // so the wheel and the pinch keep working over it: the canvas takes the click and checks how high it is.
   /** @type {TimelineFrame | null} */
   let latest = null
-  /** @param {{ clientX: number, clientY: number }} e @returns {number | null} the bar under the pointer on the ruler */
-  const rulerBar = (e) => {
+  /** @param {{ clientX: number, clientY: number }} e whether the pointer is over the ruler, across the song */
+  const overRuler = (e) => {
     const rect = canvas.getBoundingClientRect()
     const x = e.clientX - rect.left - NAME_W
-    if (!latest || e.clientY - rect.top > RULER || x < 0 || x > trackWidth()) return null
-    const bar = Math.floor(from + (x / trackWidth()) * spanNow())
-    const loop = latest.loop
-    if (bar < 0 || bar >= bars || (loop && (bar < loop.from || bar >= loop.to))) return null
+    return !!latest && e.clientY - rect.top <= RULER && x >= 0 && x <= trackWidth()
+  }
+  /** @param {number} clientX @returns {number} the song bar under the pointer, kept inside the song */
+  const barAt = (clientX) => {
+    const x = clientX - canvas.getBoundingClientRect().left - NAME_W
+    return clamp(Math.floor(from + (x / trackWidth()) * spanNow()), 0, Math.max(0, bars - 1))
+  }
+  /** @param {{ clientX: number, clientY: number }} e @returns {number | null} the bar under the pointer on the ruler */
+  const rulerBar = (e) => {
+    if (!overRuler(e)) return null
+    const bar = barAt(e.clientX)
+    const loop = latest?.loop
+    // the transport follows the loop: not outside it. (A pointer past the song's end is no bar either.)
+    if (bar >= bars || (loop && (bar < loop.from || bar >= loop.to))) return null
     return bar
   }
+
+  // A drag across the ruler picks the loop's bars: the one under the press through the one under the release,
+  // either way round. A move under DRAG_PX is a click, and seeks. The ruler of a track with no BARS is a window,
+  // not the song, so there is nothing to pick there: the drag does nothing (`fixed` is false). The browser sends
+  // a click after a drag too: it is dropped, so a drag never also seeks.
+  /** @type {{ x: number, bar: number, x1: number, lo: number, hi: number, moved: boolean, cancelled: boolean, fixed: boolean } | null} */
+  let drag = null
+  let dropClick = false
+  /** the drag that is being shown, if there is one */
+  const dragging = () => (drag?.moved && !drag.cancelled && drag.fixed ? drag : null)
+
   /** @param {MouseEvent} e */
   const onRulerClick = (e) => {
+    if (dropClick) return
     const bar = rulerBar(e)
     if (bar !== null) latest?.onSeek(bar)
   }
   /** @param {PointerEvent} e */
+  const onPointerDown = (e) => {
+    if (e.button !== 0 || !overRuler(e)) return
+    const fixed = latest?.bars != null
+    drag = { x: e.clientX, bar: barAt(e.clientX), x1: e.clientX, lo: 0, hi: 0, moved: false, cancelled: false, fixed }
+    canvas.setPointerCapture(e.pointerId)
+  }
+  /** @param {PointerEvent} e */
   const onPointerMove = (e) => {
-    canvas.style.cursor = rulerBar(e) === null ? '' : 'pointer'
+    if (drag) {
+      drag.x1 = e.clientX
+      if (Math.abs(e.clientX - drag.x) >= DRAG_PX) drag.moved = true
+    }
+    canvas.style.cursor = dragging() ? 'ew-resize' : rulerBar(e) === null ? '' : 'pointer'
+  }
+  const onPointerCancel = () => {
+    drag = null
+  }
+  const onPointerUp = () => {
+    const d = drag
+    drag = null
+    if (!d?.moved) return // not a drag: the click that follows seeks
+    dropClick = true
+    setTimeout(() => (dropClick = false)) // the click comes in this same dispatch: gone before the next task
+    if (d.fixed && !d.cancelled) latest?.onRegion(d.lo, d.hi)
+  }
+  /** @param {KeyboardEvent} e */
+  const onEscape = (e) => {
+    if (e.key !== 'Escape' || !drag) return
+    drag.cancelled = true // heard before the app's own Escape (capture), which leaves the dragged bars alone
+    e.preventDefault()
   }
 
   // a resized canvas is blank until it is drawn again (also when it is shown after being hidden)
@@ -362,7 +414,9 @@ export function createTimeline(canvas, getState, els) {
     }
 
     // looped play: what is outside the loop is dimmed
-    const loop = s.loop
+    // while a drag is on, its bars show as the loop would
+    const live = dragging()
+    const loop = live ? { from: live.lo, to: live.hi } : s.loop
     if (loop) {
       const dim = (/** @type {number} */ a, /** @type {number} */ b) => {
         const x0 = Math.max(left, x(a))
@@ -418,6 +472,16 @@ export function createTimeline(canvas, getState, els) {
     // following: when the playhead runs out of the view (or the loop sends it back), the view moves to it
     if (follow && span < bars && (at < from || at > from + span * 0.9)) from = at - span * 0.1
     from = clamp(from, 0, bars - span)
+    // a drag past the edge of the tracks scrolls the view (by hand, so it ends following) and the bars follow it
+    const live = dragging()
+    if (live) {
+      const edge = canvas.getBoundingClientRect().left + NAME_W
+      const over = live.x1 < edge ? live.x1 - edge : Math.max(0, live.x1 - (edge + trackWidth()))
+      if (over) pan((over / trackWidth()) * span * 0.1)
+      const bar = barAt(live.x1)
+      live.lo = Math.min(live.bar, bar)
+      live.hi = Math.max(live.bar, bar) + 1
+    }
     timelineView.publish({ follow, zoomed: spanWant > 0, deep: span <= minSpan() })
 
     if (shown && shown.track !== s.track) shown = null // another song: don't show the old one while it is read
@@ -450,6 +514,8 @@ export function createTimeline(canvas, getState, els) {
       span,
       s.loop?.from,
       s.loop?.to,
+      dragging()?.lo,
+      dragging()?.hi,
       s.muted,
       s.cps,
     ].join('|')
@@ -469,15 +535,24 @@ export function createTimeline(canvas, getState, els) {
   return {
     start() {
       canvas.addEventListener('click', onRulerClick)
+      canvas.addEventListener('pointerdown', onPointerDown)
       canvas.addEventListener('pointermove', onPointerMove)
+      canvas.addEventListener('pointerup', onPointerUp)
+      canvas.addEventListener('pointercancel', onPointerCancel)
+      addEventListener('keydown', onEscape, true)
       addEventListener('keydown', onKey)
       detach = timelineView.attach(commands)
       frameLoop.start()
     },
     stop() {
       canvas.removeEventListener('click', onRulerClick)
+      canvas.removeEventListener('pointerdown', onPointerDown)
       canvas.removeEventListener('pointermove', onPointerMove)
+      canvas.removeEventListener('pointerup', onPointerUp)
+      canvas.removeEventListener('pointercancel', onPointerCancel)
       canvas.style.cursor = ''
+      drag = null
+      removeEventListener('keydown', onEscape, true)
       removeEventListener('keydown', onKey)
       detach()
       frameLoop.stop()

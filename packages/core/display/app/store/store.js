@@ -84,8 +84,9 @@ function now() {
  * heard: nothing is sent to wait for one. The answer is the engine's next post (the page learns what happened
  * from the clock, as for everything else).
  *
- * @param {'play' | 'pause' | 'seek' | 'loop'} command
- * @param {{ bar?: number, on?: boolean }} [args] a seek's song bar (0 is the first); a loop's on or off
+ * @param {'play' | 'pause' | 'seek' | 'loop' | 'region' | 'clearRegion'} command
+ * @param {{ bar?: number, on?: boolean, from?: number, to?: number }} [args] a seek's song bar (0 is the first); a
+ *   loop's on or off; a region's first bar and the bar after its last
  */
 function ask(command, args) {
   if (!alive()) return
@@ -224,6 +225,13 @@ export const store = {
     /** @param {boolean} on */
     loop: (on) => ask('loop', { on }),
     toggleLoop: () => ask('loop', { on: !snapshot.looping }),
+    /**
+     * Loop these bars (`from` inclusive, `to` exclusive) and keep them until they are cleared.
+     * @param {number} from
+     * @param {number} to
+     */
+    region: (from, to) => ask('region', { from, to }),
+    clearRegion: () => ask('clearRegion'),
   },
   /** The engine's own words, while it is heard. */
   engine: () => (alive() ? engine : null),
