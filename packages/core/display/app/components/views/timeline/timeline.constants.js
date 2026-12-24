@@ -3,6 +3,7 @@
 export const NAME_W = 190 // the track headers
 export const RULER = 26 // the bar numbers
 export const DRAG_PX = 4 // a pointer move on the ruler shorter than this is a click, a longer one picks the loop's bars
+export const MARKER_GRAB = 12 // how close to a loop marker (px) a press takes hold of it
 export const FOOT = 26 // the minutes and seconds
 export const TOOLS = 34 // the zoom and follow buttons, under the foot
 export const BOTTOM = FOOT + TOOLS // what the tracks stop short of
