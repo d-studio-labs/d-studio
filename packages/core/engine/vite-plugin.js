@@ -50,13 +50,15 @@ export function studio({ projectDir = process.cwd() } = {}) {
 
     configureServer(server) {
       // the spatial view's field: superdirt/space.scd sends /field (13 floats per orbit: ten field products, then three band powers; 60 Hz) here as UDP;
-      // it goes on to the page as it comes. Not listening is fine: it then follows the score
+      // it goes on to the page as it comes. Not listening is fine: it then follows the score.
+      // The same port carries /meter (superdirt/master.scd): peak before and after the limiter, and loudness; 4 Hz
       const port = Number(process.env.DSTUDIO_FIELD_PORT ?? 57130)
       const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true })
       sock.on('error', (err) => server.config.logger.warn(`spatial field: port ${port}: ${err.message}`))
       sock.on('message', (buf) => {
         const { address, args } = decode(buf)
         if (address === '/field') server.ws.send({ type: 'custom', event: 'studio:field', data: args })
+        else if (address === '/meter') server.ws.send({ type: 'custom', event: 'studio:meter', data: args })
       })
       sock.bind(port, '127.0.0.1')
       server.httpServer?.on('close', () => sock.close())
