@@ -1,5 +1,5 @@
-import { store, useStore } from '../../../store'
-import styles from './timeline.styles.js'
+import { store, useStore } from '../../store'
+import styles from './header.styles.js'
 
 const TITLE = { waiting: 'Waiting for npm run play', stopped: 'Play (space)', playing: 'Pause (space)' }
 

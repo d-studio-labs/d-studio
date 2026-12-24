@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { MODES } from './store/store.types.js'
 import { store } from './store'
 import { Footer } from './components/footer'
+import { Header } from './components/header'
 import { Views } from './components/views'
 import styles from './app.styles.js'
 
@@ -30,6 +31,7 @@ export function App() {
 
   return (
     <div className={styles.shell}>
+      <Header />
       <Views />
       <Footer />
     </div>

@@ -3,7 +3,7 @@
 // views' frame loops; React only hears about what changes rarely (the snapshot) and the footer's
 // time and bar are written straight into the page (`readout`).
 import { TRACKS } from 'virtual:d-studio-tracks'
-import { songBar, songTime } from '../../../engine/time.js'
+import { position, songBar, songTime } from '../../../engine/time.js'
 import { MODES } from './store.types.js'
 
 /** @typedef {import('./store.types.js').Mode} Mode */
@@ -50,8 +50,9 @@ function set(patch) {
 /** @param {string} text @param {'ok' | 'error'} [kind] */
 const say = (text, kind = 'ok') => set({ message: { text, kind } })
 
-// the footer's time and bar, which change several times a second
-const readout = { time: '', bar: 'bar 1 · 1/4' }
+// the time and the bar and position, which change several times a second
+// `bar` is the footer's, in each view's own words; `position` is bar.beat.16th, the header's, the same in both
+const readout = { time: '', bar: 'bar 1 · 1/4', position: '001.1.1' }
 const readoutListeners = new Set()
 /** @param {Partial<typeof readout>} patch */
 function setReadout(patch) {
@@ -195,7 +196,7 @@ export const store = {
     if (state !== snapshot.state) set({ state })
     const cps = cpsOf()
     const time = cps ? songTime(cycle, cps, engine?.bars ?? undefined) : ''
-    if (time !== readout.time) setReadout({ time })
+    setReadout({ time, position: position(cycle) })
     return { lanes, now: cycle, playing }
   },
   cps: cpsOf,
