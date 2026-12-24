@@ -35,8 +35,8 @@ globalStyle('#root', { height: '100%' })
 
 const shell = style({
   display: 'grid',
-  gridTemplateRows: '1fr auto',
-  gridTemplateAreas: '"view" "status"',
+  gridTemplateRows: 'auto 1fr auto',
+  gridTemplateAreas: '"header" "view" "status"',
   height: '100%',
 })
 

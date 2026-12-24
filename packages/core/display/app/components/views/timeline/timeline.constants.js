@@ -1,12 +1,11 @@
-// The layout, in CSS px. The canvas fills the view; the toolbar, track headers and rulers are DOM
+// The layout, in CSS px. The canvas fills the view; the track headers and rulers are DOM
 // laid over it with these same numbers, so the quads and the text line up.
-export const HEAD = 44 // the toolbar: song, time, position, BPM, key
 export const NAME_W = 190 // the track headers
 export const RULER = 26 // the bar numbers
 export const FOOT = 26 // the minutes and seconds
 export const TOOLS = 34 // the zoom and follow buttons, under the foot
 export const BOTTOM = FOOT + TOOLS // what the tracks stop short of
-export const TOP = HEAD + RULER
+export const TOP = RULER // the tracks start under the bar numbers
 export const MARGIN = 14 // right of the last bar
 export const MIN_ROW = 56 // a row never gets shorter; past this many parts the rows scroll
 export const TITLE = 17 // a clip's name, above its notes

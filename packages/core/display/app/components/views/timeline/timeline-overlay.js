@@ -1,34 +1,20 @@
-import { useEffect, useRef } from 'react'
-import { store, useStore } from '../../../store'
+import { useStore } from '../../../store'
 import { CLIPS } from './timeline.constants.js'
 import { TimelineTools } from './timeline-tools.js'
-import { TransportButton } from './transport-button.js'
 import styles from './timeline.styles.js'
 
 /** @typedef {import('./timeline.js').TimelineEls} TimelineEls */
 
 /**
- * The text over the timeline canvas, in the same grid cell: the toolbar, the track headers and
- * the two rulers. The view (timeline.js) fills the rulers, the clip names, the loop markers and
+ * The text over the timeline canvas, in the same grid cell: the track headers, the two rulers and
+ * the zoom buttons. The view (timeline.js) fills the rulers, the clip names, the loop markers and
  * the playhead, and sets the rows' height and scroll.
  *
  * @param {{ els: { current: Partial<Record<keyof TimelineEls, HTMLElement | null>> }, hidden: boolean }} props
  * @returns {import('react').ReactElement}
  */
 export function TimelineOverlay({ els, hidden }) {
-  const { track, bpm, key, parts, muted, partErrors } = useStore()
-  const time = useRef(/** @type {HTMLSpanElement | null} */ (null))
-  const position = useRef(/** @type {HTMLSpanElement | null} */ (null))
-
-  // the time and the position change several times a second: straight into the page
-  useEffect(
-    () =>
-      store.onReadout((r) => {
-        if (time.current) time.current.textContent = r.time
-        if (position.current) position.current.textContent = r.bar
-      }),
-    [],
-  )
+  const { parts, muted, partErrors } = useStore()
 
   /** @param {keyof TimelineEls} name */
   const ref = (name) => (/** @type {HTMLElement | null} */ node) => {
@@ -55,25 +41,6 @@ export function TimelineOverlay({ els, hidden }) {
               </span>
             </div>
           ))}
-        </div>
-      </div>
-
-      <div className={styles.toolbar}>
-        <div className={styles.song}>
-          <strong className={styles.brand}>D-Studio</strong>
-          <span className={styles.dim}>{track}</span>
-        </div>
-        <div className={styles.center}>
-          <TransportButton />
-          <div className={styles.clock}>
-            <span ref={time} />
-            <span ref={position} />
-          </div>
-        </div>
-        <div className={styles.tempo}>
-          {bpm ? <span>{bpm} BPM</span> : null}
-          <span>4/4</span>
-          {key ? <span>{key}</span> : null}
         </div>
       </div>
 
