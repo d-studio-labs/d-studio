@@ -16,6 +16,8 @@
  * @property {boolean} playing
  * @property {{ cycle: number, at: number, cps: number } | null} anchor which cycle sounds at which unix time
  * @property {number | null} [held] while stopped, the scheduler cycle the song stands on: the playhead stays there
+ * @property {number | null} [floor] the cycle the current stretch of playing started on: the playhead is never behind it
+ * @property {{ cycle: number, at: number, cps: number, floor: number | null } | null} [tail] the anchor (and floor) of the audio still playing out from before a resume
  * @property {number} [sent] unix seconds
  *
  * Low-rate state: what React re-renders on. The clock and the field are not in here.

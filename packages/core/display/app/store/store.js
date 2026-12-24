@@ -5,6 +5,7 @@
 import { TRACKS } from 'virtual:d-studio-tracks'
 import { createMeter } from '../../../engine/meter.js'
 import { position, songBar, songTime } from '../../../engine/time.js'
+import { follow } from './playhead.js'
 import { MODES } from './store.types.js'
 
 /** @typedef {import('./store.types.js').Mode} Mode */
@@ -70,13 +71,22 @@ function setReadout(patch) {
 const alive = () => !!engine && unixNow() - heardAt < 3
 const cpsOf = () => engine?.anchor?.cps ?? (engine?.bpm ? engine.bpm / 240 : 0)
 
-// the song bar (the scheduler counts from 0, a looped play --from/--to plays bars from..to); while the engine
-// is stopped, the bar it holds, so a pause leaves the playhead where the song stopped
+// the song bar you hear (the scheduler counts from 0, a looped play --from/--to plays bars from..to). The anchor
+// says which cycle sounds when. A resume's anchor is LATENCY ahead, so until its notes sound the playhead waits on
+// the cycle the stretch started on (the floor), and after a pause what was already sent plays on: the playhead
+// runs to the held cycle and slows to a stop there (follow). A play pressed before it got there hands over that
+// anchor (the tail): the playhead goes on with it, and the new notes' progress is added to it once they begin, so
+// nothing jumps. Nothing to follow (a seek, or never played): the held bar.
 function now() {
   if (!engine || !alive()) return 0
   const a = engine.anchor
-  if (engine.playing && a) return songBar(a.cycle + (unixNow() - a.at) * a.cps, engine.loop)
-  return songBar(engine.held ?? 0, engine.loop)
+  if (!a) return songBar(engine.held ?? 0, engine.loop)
+  const t = unixNow()
+  if (!engine.playing) return songBar(follow({ ...a, floor: engine.floor }, engine.held ?? 0, t), engine.loop)
+  const line = a.cycle + (t - a.at) * a.cps
+  if (engine.floor == null) return songBar(line, engine.loop)
+  const wait = engine.tail ? follow(engine.tail, engine.floor, t) : engine.floor
+  return songBar(wait + Math.max(0, line - engine.floor), engine.loop)
 }
 
 /**
