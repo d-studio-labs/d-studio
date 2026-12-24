@@ -5,7 +5,7 @@
 // something they show changes. The text (track headers, rulers, clip names), the loop
 // markers and the playhead are DOM (timeline-overlay.js), placed with the same constants.
 import { createLevels } from '../../../../../engine/levels.js'
-import { mmss, position } from '../../../../../engine/time.js'
+import { mmss } from '../../../../../engine/time.js'
 import { createLoop, createQuads, createSurface, cssColor, parseColor } from '../../../webgl'
 import { createLabels } from './labels.js'
 import {
