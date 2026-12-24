@@ -163,7 +163,8 @@ setTime(() => scheduler.now())
 // ── Transport: the display's play and pause buttons, and --paused ──
 // scheduler.now() reads 0 while stopped and stop() zeroes lastEnd, so the position is kept here and put
 // back before start(). lastEnd is the cycle the last tick queried up to: every event before it is
-// already sent, so a resume from there repeats nothing and skips nothing. scheduler.pause() is no help:
+// already sent, so a resume from there repeats nothing and skips nothing; resume() also waits out what is left of
+// the last tick's window, so the first new notes follow that tail instead of landing on top of it. scheduler.pause() is no help:
 // it stops the ticks, but the clock keeps counting, and the song resumes where it would have been.
 // lastEnd is not documented @strudel/core API, so packages/core pins the version: after an upgrade, check a
 // pause and a resume against the timetags of the OSC bundles before trusting them.
@@ -189,6 +190,11 @@ const pause = () => {
 const resume = async () => {
   if (scheduler.started) return
   const tick = scheduler.lastTick
+  // A stop a moment ago (a seek, the loop or a range, while playing) leaves the last tick's window sent, up to the
+  // clock's lookahead ahead of now. start() puts the first tick at now + minLatency, so the new notes would sound up
+  // to that much (0.14 to 0.24 s) before the tail's end. Wait until the tail ends: after a real pause it already has.
+  const tail = scheduler.lastTick + scheduler.clock.duration - (now() + scheduler.clock.minLatency)
+  if (tail > 0) await sleep(tail * 1000)
   scheduler.lastEnd = held
   stats.anchored = false
   await scheduler.start()
