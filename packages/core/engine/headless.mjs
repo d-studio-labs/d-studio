@@ -3,7 +3,8 @@
 // whichever track folder sorts first alphabetically.
 // Saves hot-swap the pattern; events go out LATENCY ahead (DIRT_LATENCY=0.3 to override).
 // `--from 96 --to 128` loops just those bars (from inclusive, to exclusive).
-// `--paused` boots without playing: the display's play button starts it, its pause button holds it.
+// `--paused` boots without playing: the display's play button starts it, its pause button holds it,
+// a click on the bar ruler or its rewind button moves to a bar.
 // MIDI keys play through the part a track wraps in midi(), knobs feed cc() (lib/midi.js).
 import { Cyclist, stack, silence, setTime } from '@strudel/core'
 import { miniAllStrings } from '@strudel/mini'
@@ -183,6 +184,28 @@ const resume = async () => {
   display.held = null
   show()
   console.log(`▶ ${clock()} playing from ${heldAt()}`)
+}
+
+// the scheduler cycle that plays song bar `bar` (songBar's other way): a looped play counts its `from` bar as cycle 0
+const cycleOf = (bar) => (loop ? bar - loop.from : bar)
+
+// Move to a song bar, playing or not. While playing it is a pause and a resume in one go (the page is not told it
+// stopped), so the next notes are the new bar's; notes already ringing ring out, as for a pause. A bar outside
+// the song's loop is ignored: the transport follows the loop.
+const seek = async (bar) => {
+  if (!Number.isFinite(bar) || bar < 0) return
+  if (loop && !(bar >= loop.from && bar < loop.to)) return
+  const wasPlaying = scheduler.started
+  if (wasPlaying) {
+    report()
+    stats.events = 0
+    scheduler.stop()
+  }
+  held = cycleOf(bar)
+  if (wasPlaying) return resume()
+  display.held = held
+  show()
+  console.log(`⏭ ${clock()} at ${heldAt()}`)
 }
 
 const apply = ({ pattern, keys, instruments, bpm, bars, muted }) => {
@@ -471,7 +494,7 @@ for (const dir of [TRACKS, new URL('lib/', ROOT)]) {
 }
 
 // ── Commands from the display's buttons: asked for every 150 ms, at the dev server the clock goes to ──
-const COMMANDS = { play: resume, pause }
+const COMMANDS = { play: () => resume(), pause: () => pause(), seek: ({ bar }) => seek(bar) }
 let asking = false
 const ask = async () => {
   if (asking) return
@@ -480,11 +503,11 @@ const ask = async () => {
     const batch = await fetch(CONTROL, { headers: { 'x-d-studio': '1' }, signal: AbortSignal.timeout(500) })
       .then((res) => (res.ok ? res.json() : []))
       .catch(() => [])
-    for (const { command } of batch) {
+    for (const request of batch) {
       try {
-        await COMMANDS[command]?.()
+        await COMMANDS[request.command]?.(request)
       } catch (err) {
-        console.error(`✗ ${clock()} ${command}: ${err.message}`)
+        console.error(`✗ ${clock()} ${request.command}: ${err.message}`)
       }
     }
   } finally {

@@ -36,6 +36,7 @@ const make = {
           loop: engine?.loop ?? null,
           muted: store.getSnapshot().muted,
           onError: store.setPartError,
+          onSeek: store.transport.seek,
         }
       },
       /** @type {import('./timeline/timeline.js').TimelineEls} */ (timeline),

@@ -250,11 +250,16 @@ zoom-in and zoom-out buttons (magnifiers) and the `+` and `-` keys zoom round th
 edge the view jumps to put it near the left, and it also follows a loop back to its start. Moving by hand turns
 follow off. A new track starts from the whole song.
 
-**Transport.** The round button left of the clock plays and pauses `d-studio play` (space does the same). It is
-disabled until `play` is running. Pausing holds the playhead on the bar it stopped at, and playing again continues
-from there in time; the notes already sent (up to the 0.4 s latency) and any held note ring out, nothing is
-silenced. A save while paused hot-swaps the track and stays paused. `npm run play -- velvet --paused` starts the
-engine silent, for the button to start. The only thing the display can ask of `play` is this.
+**Transport.** The round button in the middle of the header plays and pauses `d-studio play` (space does the same),
+and the one left of it goes back to the start (`Home`). Clicking the bar numbers along the top of the timeline moves
+to that bar (the hand cursor shows where a click works), playing or paused: while playing the next notes are that
+bar's, while paused only the playhead moves, and play starts from there. The buttons are disabled until `play` is
+running. Pausing holds the playhead on the bar it stopped at, and playing again continues from there in time; the
+notes already sent (up to the 0.4 s latency) and any held note ring out, on a pause, a rewind and a seek alike,
+nothing is silenced. A save while paused hot-swaps the track and stays on the bar. In a loop
+(`--from 96 --to 128`) a click outside the loop does nothing and rewind goes to the loop's first bar.
+`npm run play -- velvet --paused` starts the engine silent, for the button to start. Play, pause and seek are the
+only things the display can ask of `play`.
 
 **Level meters.** With SuperDirt running, each part's header carries a thin level bar: the part's sound as measured
 on its orbit, smoothed like the spatial legend's; a part on several orbits shows the loudest of them. The field is
@@ -267,7 +272,7 @@ the loudest sample of the last 3 s, after the limiter) and its short-term loudne
 estimate the `dirt` console prints (`master peak … ≈ … LUFS`): K-weighted over about 3 s, ungated, so close enough to
 compare with a reference, not for mastering; and the peak is a sample peak, not a true peak. Hover for the headroom
 to 0 dBFS, and the pill turns light while the limiter (ceiling −1 dB) is reducing the signal. Nothing is shown
-while `dirt` is not sending, and on a window narrower than 1000 px, where it would not fit beside the position.
+while `dirt` is not sending, and on a window narrower than 1150 px, where it would not fit beside the position.
 
 ### The spatial view
 

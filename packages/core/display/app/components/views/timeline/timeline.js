@@ -15,6 +15,7 @@ import {
   CLIPS,
   DENSE,
   MARGIN,
+  RULER,
   MINOR_BAR,
   MIN_ROW,
   METER_TAIL,
@@ -40,6 +41,7 @@ import { timelineView } from './timeline-view.js'
  * @property {{ from: number, to: number } | null} loop
  * @property {string | null} muted the part only the keys play
  * @property {(name: string, error: string | null) => void} onError
+ * @property {(bar: number) => void} onSeek ask the engine to move to this song bar (a click on the ruler)
  *
  * @typedef {object} TimelineEls the DOM the view writes into (timeline-overlay.js)
  * @property {HTMLElement} root gets `--row-h` and `--scroll`
@@ -105,6 +107,31 @@ export function createTimeline(canvas, getState, els) {
   let at = 0
   /** @type {Set<string>} parts whose error the store knows */
   const reported = new Set()
+
+  // a click on the bar ruler moves the engine there. Not on the track names, not past the song, and not outside
+  // a loop (the transport follows the loop). The ruler is DOM over the canvas that lets the pointer through,
+  // so the wheel and the pinch keep working over it: the canvas takes the click and checks how high it is.
+  /** @type {TimelineFrame | null} */
+  let latest = null
+  /** @param {{ clientX: number, clientY: number }} e @returns {number | null} the bar under the pointer on the ruler */
+  const rulerBar = (e) => {
+    const rect = canvas.getBoundingClientRect()
+    const x = e.clientX - rect.left - NAME_W
+    if (!latest || e.clientY - rect.top > RULER || x < 0 || x > trackWidth()) return null
+    const bar = Math.floor(from + (x / trackWidth()) * spanNow())
+    const loop = latest.loop
+    if (bar < 0 || bar >= bars || (loop && (bar < loop.from || bar >= loop.to))) return null
+    return bar
+  }
+  /** @param {MouseEvent} e */
+  const onRulerClick = (e) => {
+    const bar = rulerBar(e)
+    if (bar !== null) latest?.onSeek(bar)
+  }
+  /** @param {PointerEvent} e */
+  const onPointerMove = (e) => {
+    canvas.style.cursor = rulerBar(e) === null ? '' : 'pointer'
+  }
 
   // a resized canvas is blank until it is drawn again (also when it is shown after being hidden)
   surface.onResize(() => {
@@ -377,6 +404,7 @@ export function createTimeline(canvas, getState, els) {
     const { width: W, height: H } = surface.size
     if (!W) return // not laid out yet (the canvas was just shown)
     const s = getState()
+    latest = s
     // a track without BARS shows the playhead and a little past it, in steps
     bars = s.bars ?? Math.max(AHEAD, Math.ceil((s.now + AHEAD) / AHEAD) * AHEAD)
     at = s.bars ? s.now % s.bars : s.now
@@ -440,11 +468,16 @@ export function createTimeline(canvas, getState, els) {
   let detach = () => {}
   return {
     start() {
+      canvas.addEventListener('click', onRulerClick)
+      canvas.addEventListener('pointermove', onPointerMove)
       addEventListener('keydown', onKey)
       detach = timelineView.attach(commands)
       frameLoop.start()
     },
     stop() {
+      canvas.removeEventListener('click', onRulerClick)
+      canvas.removeEventListener('pointermove', onPointerMove)
+      canvas.style.cursor = ''
       removeEventListener('keydown', onKey)
       detach()
       frameLoop.stop()

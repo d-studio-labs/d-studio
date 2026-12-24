@@ -12,7 +12,9 @@ const VIRTUAL_TRACKS = 'virtual:d-studio-tracks'
 const RESOLVED_VIRTUAL_TRACKS = '\0' + VIRTUAL_TRACKS
 
 // what the page may ask `play` to do
-const COMMANDS = new Set(['play', 'pause'])
+const COMMANDS = new Set(['play', 'pause', 'seek'])
+// the furthest bar a seek may name: no song is this long, and it keeps a stray number out of the scheduler
+const MAX_BAR = 100000
 const CONTROL_HEADER = 'x-d-studio'
 // a command nobody picked up in this long (no `play` running) is dropped, not carried out much later
 const COMMAND_TTL_MS = 2000
@@ -74,7 +76,9 @@ export function studio({ projectDir = process.cwd() } = {}) {
           return res.end(`needs the ${CONTROL_HEADER} header, from this page\n`)
         }
         if (req.method === 'GET') {
-          const fresh = queue.filter((c) => Date.now() - c.at < COMMAND_TTL_MS).map(({ command }) => ({ command }))
+          const fresh = queue
+            .filter((c) => Date.now() - c.at < COMMAND_TTL_MS)
+            .map(({ command, bar }) => (bar === undefined ? { command } : { command, bar }))
           queue = []
           res.setHeader('content-type', 'application/json')
           return res.end(JSON.stringify(fresh))
@@ -86,9 +90,9 @@ export function studio({ projectDir = process.cwd() } = {}) {
         let body = ''
         req.on('data', (chunk) => (body += chunk))
         req.on('end', () => {
-          let command
+          let command, bar
           try {
-            command = JSON.parse(body).command
+            ;({ command, bar } = JSON.parse(body))
           } catch {
             res.statusCode = 400
             return res.end('expected JSON\n')
@@ -97,7 +101,13 @@ export function studio({ projectDir = process.cwd() } = {}) {
             res.statusCode = 400
             return res.end(`command: one of ${[...COMMANDS].join(', ')}\n`)
           }
-          queue = [...queue, { command, at: Date.now() }].slice(-QUEUE_MAX)
+          if (command === 'seek' && !(Number.isFinite(bar) && bar >= 0 && bar <= MAX_BAR)) {
+            res.statusCode = 400
+            return res.end(`seek: a bar, 0 to ${MAX_BAR}\n`)
+          }
+          queue = [...queue, command === 'seek' ? { command, bar, at: Date.now() } : { command, at: Date.now() }].slice(
+            -QUEUE_MAX,
+          )
           res.statusCode = 204
           res.end()
         })
