@@ -15,7 +15,7 @@ import { keyOf } from '../../../../../engine/key-of.js'
  * @property {string[]} cats sample names, sorted
  * @property {Float32Array} lo per bar, the lowest `rise` (NaN where empty)
  * @property {Float32Array} hi per bar, the highest `rise` (NaN where empty)
- * @property {number | null} orbit the SuperDirt orbit of its first event: its sound is measured there
+ * @property {number[]} orbits the SuperDirt orbits its events play on: its sound is measured there
  * @property {string | null} error why the part could not be queried
  * @property {boolean} ready every bar is queried (or it failed)
  */
@@ -46,7 +46,7 @@ const blank = (name, bars) => ({
   cats: [],
   lo: new Float32Array(bars).fill(NaN),
   hi: new Float32Array(bars).fill(NaN),
-  orbit: null,
+  orbits: [],
   error: null,
   ready: false,
 })
@@ -117,7 +117,8 @@ export function createScan(lanes, bars) {
           for (const h of lanes[part][1].queryArc(from, Math.min(from + CHUNK, bars))) {
             if (!h.whole || !h.hasOnset()) continue
             row.notes.push({ begin: Number(h.whole.begin), end: Number(h.whole.end), key: keyOf(h.value) })
-            row.orbit ??= Number(h.value?.orbit ?? 0) // a part is metered on the first orbit it plays on
+            const orbit = Number(h.value?.orbit ?? 0)
+            if (!row.orbits.includes(orbit)) row.orbits.push(orbit)
           }
           from += CHUNK
         } catch (err) {
