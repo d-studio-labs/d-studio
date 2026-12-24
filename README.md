@@ -272,14 +272,17 @@ disabled.
 
 With the loop on, dragging across the bar numbers picks the loop's bars: from the bar under the press to the one under
 the release, either way round, with a preview while you drag (a move under 4 px is a click, and seeks). With the loop
-off the bar numbers only move the playhead, and a drag there seeks where you let go. The loop goes on at the picked
+off the bar numbers only move the playhead, and a drag there scrubs: the playhead follows the pointer bar by bar and
+`play` is asked to seek as you go (at most every 80 ms, then once more where you let go). `play` keeps the last of
+seeks that arrive together, so the sound never trails behind the pointer. The loop goes on at the picked
 bars; `R` turns it off and back on at the same bars, and `Escape` forgets them: a loop that was on goes back to what `R`
 had before (`--from`/`--to`, else the whole song), one that was off stays off. Dragging past the edge of a zoomed view
 scrolls it, and ends follow; `Escape` during a drag cancels it. Dragging one of the loop's two blue markers moves that
 end to the nearest bar line instead, and the other end stays (dragged past it, the range turns round, and it is never
 shorter than a bar). The bars are kept by the running `play`, not by the
 track: a save that shortens the song cuts them (or drops them, if none are left), and a restart forgets them. A track
-with no `BARS` has no song to pick from, so a drag there seeks, as with the loop off. Play, pause, seek, loop and the loop's bars are
+with no `BARS` has no song to pick from, so a drag there scrubs, as with the loop off (its ruler is a window that
+grows in steps as the playhead passes its end). Play, pause, seek, loop and the loop's bars are
 the only things the display can ask of `play`.
 
 **Level meters.** With SuperDirt running, each part's header carries a thin level bar: the part's sound as measured
