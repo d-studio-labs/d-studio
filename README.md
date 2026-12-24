@@ -258,8 +258,14 @@ running. Pausing holds the playhead on the bar it stopped at, and playing again 
 notes already sent (up to the 0.4 s latency) and any held note ring out, on a pause, a rewind and a seek alike,
 nothing is silenced. A save while paused hot-swaps the track and stays on the bar. In a loop
 (`--from 96 --to 128`) a click outside the loop does nothing and rewind goes to the loop's first bar.
-`npm run play -- velvet --paused` starts the engine silent, for the button to start. Play, pause and seek are the
-only things the display can ask of `play`.
+`npm run play -- velvet --paused` starts the engine silent, for the button to start.
+
+The round button right of play (`R`) loops: lit, the song plays round the bars `play` was given with `--from` and
+`--to` (a play started with them starts lit), or round the whole song when the track says how long it is (`BARS`).
+Unlit, it plays on past the end. Turned on or off while playing, the song carries on from the bar it is on, nothing
+repeated and nothing skipped; a loop it is outside of starts at the loop's first bar. A loop of the whole song
+follows `BARS` when you save the track. With nothing to loop (no `--from`/`--to`, no `BARS`) the button is
+disabled. Play, pause, seek and loop are the only things the display can ask of `play`.
 
 **Level meters.** With SuperDirt running, each part's header carries a thin level bar: the part's sound as measured
 on its orbit, smoothed like the spatial legend's; a part on several orbits shows the loudest of them. The field is

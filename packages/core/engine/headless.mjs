@@ -2,7 +2,8 @@
 // With no track named: tracks/.default if the project has one, else
 // whichever track folder sorts first alphabetically.
 // Saves hot-swap the pattern; events go out LATENCY ahead (DIRT_LATENCY=0.3 to override).
-// `--from 96 --to 128` loops just those bars (from inclusive, to exclusive).
+// `--from 96 --to 128` loops just those bars (from inclusive, to exclusive); the display's loop button turns a
+// loop on and off while it plays.
 // `--paused` boots without playing: the display's play button starts it, its pause button holds it,
 // a click on the bar ruler or its rewind button moves to a bar.
 // MIDI keys play through the part a track wraps in midi(), knobs feed cc() (lib/midi.js).
@@ -37,12 +38,18 @@ for (let i = 0; i < args.length; i++) {
   } else positional.push(args[i])
 }
 
-// the bars to loop, or null for the whole song
-const loop = flags.from != null || flags.to != null ? { from: Number(flags.from ?? 0), to: Number(flags.to) } : null
-if (loop && !(loop.to > loop.from)) {
-  console.error(`✗ --from ${loop.from} --to ${flags.to ?? '?'}: need a "to" bar after "from"`)
+// the bars --from/--to ask to loop, or null
+const cliLoop = flags.from != null || flags.to != null ? { from: Number(flags.from ?? 0), to: Number(flags.to) } : null
+if (cliLoop && !(cliLoop.to > cliLoop.from)) {
+  console.error(`✗ --from ${cliLoop.from} --to ${flags.to ?? '?'}: need a "to" bar after "from"`)
   process.exit(1)
 }
+// the bars playing round and round now (the scheduler counts from 0 while the song plays them), or null: the song
+// plays on. It starts as --from/--to says and the display's loop button changes it: on goes back to that range, or
+// with none to the whole song, which needs the track's BARS
+let loop = cliLoop
+// the loop is the whole song, so a save that changes the track's BARS changes it too
+let wholeSong = false
 
 // with no track named on the command line: tracks/.default (one line, the
 // track's folder name), if a project sets one, else whichever sorts first
@@ -65,9 +72,19 @@ const clock = () => new Date().toLocaleTimeString([], { hour12: false })
 const STUDIO = process.env.STUDIO_URL ?? 'http://localhost:5173'
 const DISPLAY = `${STUDIO}/__engine`
 const CONTROL = `${STUDIO}/__control`
-// `loop`: the looped bars (the scheduler counts from 0 while the song plays them); `muted`: the part only the keys play;
+// `loop`: the looped bars; `loopable`: the loop button has something to turn on; `muted`: the part only the keys play;
 // `held`: while stopped, the scheduler cycle the song stands on (the page holds the playhead there)
-const display = { track: trackName, bpm: null, bars: null, loop, muted: null, playing: false, anchor: null, held: null }
+const display = {
+  track: trackName,
+  bpm: null,
+  bars: null,
+  loop,
+  loopable: false,
+  muted: null,
+  playing: false,
+  anchor: null,
+  held: null,
+}
 const show = () =>
   fetch(DISPLAY, {
     method: 'POST',
@@ -86,22 +103,17 @@ async function load() {
   // a muted part (midi(p, { muted: true })) isn't played: the keys play it
   const lanes = Object.entries(mod.parts ?? {}).filter(([name, p]) => p && name !== mod.muted)
   const full = lanes.length ? stack(...lanes.map(([, p]) => p)) : silence
-  const looped = (p) => (loop ? p.ribbon(loop.from, loop.to - loop.from) : p)
-  const pattern = looped(full)
-  pattern.queryArc(0, 1)
-  const keys = midiStore.next && { ...midiStore.next, pattern: looped(midiStore.next.pattern) }
+  looped(full).queryArc(0, 1) // a track that throws on its first bar is refused here, not by the scheduler
   // a page's instrument (controls.js): the keys play that part while its page is
   // in use, with midi()'s options or its defaults
   const options = { release: 0.3, hold: 30, ...midiStore.next }
   const instruments = Object.fromEntries(
-    Object.entries(mod.instruments ?? {}).map(([page, name]) => [
-      page,
-      { ...options, name, pattern: looped(mod.parts[name]) },
-    ]),
+    Object.entries(mod.instruments ?? {}).map(([page, name]) => [page, { ...options, name, pattern: mod.parts[name] }]),
   )
+  // the patterns as written: `apply` puts the loop round them, so the loop can change while it plays
   return {
-    pattern,
-    keys,
+    full,
+    keys: midiStore.next,
     instruments,
     bpm: mod.BPM ?? 120,
     bars: mod.BARS ?? null,
@@ -208,15 +220,55 @@ const seek = async (bar) => {
   console.log(`⏭ ${clock()} at ${heldAt()}`)
 }
 
-const apply = ({ pattern, keys, instruments, bpm, bars, muted }) => {
-  display.bpm = bpm
-  display.bars = bars
-  display.muted = muted ?? null
-  midiStore.keys = keys
-  midiStore.instruments = instruments
+// what `apply` was given last: the loaded track, its patterns before the loop is put round them
+let loaded = null
+const looped = (p) => (loop ? p.ribbon(loop.from, loop.to - loop.from) : p)
+// what the loop button turns on: the --from/--to range if there was one, else the whole song if the track says how long
+const loopable = () => cliLoop ?? (loaded?.bars ? { from: 0, to: loaded.bars } : null)
+
+const apply = (track) => {
+  loaded = track
+  if (wholeSong) {
+    loop = track.bars ? { from: 0, to: track.bars } : null
+    wholeSong = !!loop
+  }
+  display.loop = loop
+  display.loopable = !!loopable()
+  display.bpm = track.bpm
+  display.bars = track.bars
+  display.muted = track.muted ?? null
+  const pattern = looped(track.full)
+  midiStore.keys = track.keys && { ...track.keys, pattern: looped(track.keys.pattern) }
+  midiStore.instruments = Object.fromEntries(
+    Object.entries(track.instruments).map(([page, one]) => [page, { ...one, pattern: looped(one.pattern) }]),
+  )
   playing = pattern
-  scheduler.setCps(bpm / 60 / 4)
+  scheduler.setCps(track.bpm / 60 / 4)
   return scheduler.setPattern(pattern)
+}
+
+// Turn the loop on or off, playing or not. The song carries on from the bar it stands on (what the scheduler has
+// sent is never sent again, and nothing is skipped); a loop it stands outside of starts at the loop's first bar.
+// Notes already sent or ringing ring out, as for a pause. Nothing to turn on (no --from/--to, no BARS): ignored.
+const setLoop = async (on) => {
+  const next = on ? loopable() : null
+  if (on && !next) return
+  if (next ? loop?.from === next.from && loop.to === next.to : !loop) return
+  const wasPlaying = scheduler.started
+  const at = songBar(wasPlaying ? scheduler.lastEnd : held, loop) // the song bar everything before is sent for
+  if (wasPlaying) {
+    report()
+    stats.events = 0
+    scheduler.stop()
+  }
+  loop = next
+  wholeSong = !!next && !cliLoop
+  await apply(loaded)
+  held = cycleOf(!loop || (at >= loop.from && at < loop.to) ? at : loop.from)
+  console.log(loop ? `🔁 ${clock()} looping bars ${loop.from}–${loop.to}` : `➡ ${clock()} loop off, playing on`)
+  if (wasPlaying) return resume()
+  display.held = held
+  show()
 }
 
 // ── Live keys: sent straight away, not through the schedule ──
@@ -494,7 +546,12 @@ for (const dir of [TRACKS, new URL('lib/', ROOT)]) {
 }
 
 // ── Commands from the display's buttons: asked for every 150 ms, at the dev server the clock goes to ──
-const COMMANDS = { play: () => resume(), pause: () => pause(), seek: ({ bar }) => seek(bar) }
+const COMMANDS = {
+  play: () => resume(),
+  pause: () => pause(),
+  seek: ({ bar }) => seek(bar),
+  loop: ({ on }) => setLoop(on),
+}
 let asking = false
 const ask = async () => {
   if (asking) return

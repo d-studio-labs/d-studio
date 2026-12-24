@@ -39,6 +39,8 @@ let snapshot = {
   parts: [],
   partErrors: {},
   state: 'waiting',
+  looping: false,
+  loopable: false,
   message: { text: '', kind: 'ok' },
 }
 const listeners = new Set()
@@ -78,19 +80,19 @@ function now() {
 }
 
 /**
- * Ask `d-studio play` to play, pause or move to a song bar. Only to an engine that is heard: nothing is sent to
- * wait for one. The answer is the engine's next post (the page learns what happened from the clock, as for
- * everything else).
+ * Ask `d-studio play` to play, pause, move to a song bar or turn its loop on or off. Only to an engine that is
+ * heard: nothing is sent to wait for one. The answer is the engine's next post (the page learns what happened
+ * from the clock, as for everything else).
  *
- * @param {'play' | 'pause' | 'seek'} command
- * @param {number} [bar] for a seek: the song bar (0 is the first)
+ * @param {'play' | 'pause' | 'seek' | 'loop'} command
+ * @param {{ bar?: number, on?: boolean }} [args] a seek's song bar (0 is the first); a loop's on or off
  */
-function ask(command, bar) {
+function ask(command, args) {
   if (!alive()) return
   fetch('/__control', {
     method: 'POST',
     headers: { 'x-d-studio': '1', 'content-type': 'application/json' },
-    body: JSON.stringify(bar === undefined ? { command } : { command, bar }),
+    body: JSON.stringify({ command, ...args }),
   }).catch(() => {})
 }
 
@@ -99,7 +101,7 @@ async function hear(next) {
   engine = next
   heardAt = next?.sent ?? unixNow()
   if (!next) return
-  set({ bpm: next.bpm ?? null, muted: next.muted ?? null })
+  set({ bpm: next.bpm ?? null, muted: next.muted ?? null, looping: !!next.loop, loopable: !!next.loopable })
   if (next.track !== snapshot.track) await loadTrack(next.track)
 }
 
@@ -208,16 +210,20 @@ export const store = {
   field: () => (field && performance.now() - field.at < 500 ? field.v : null),
   /**
    * The transport: play and pause the engine, whichever it is doing now (`toggle` follows the shown state), move
-   * it to a song bar, or back to the start (the loop's first bar, in a loop). A seek while paused moves the
-   * playhead only; the engine ignores a bar outside its loop.
+   * it to a song bar, or back to the start (the loop's first bar, in a loop), and turn its loop on or off
+   * (`toggleLoop` follows the shown state). A seek while paused moves the playhead only; the engine ignores a
+   * bar outside its loop.
    */
   transport: {
     play: () => ask('play'),
     pause: () => ask('pause'),
     toggle: () => ask(snapshot.state === 'playing' ? 'pause' : 'play'),
     /** @param {number} bar */
-    seek: (bar) => ask('seek', bar),
-    rewind: () => ask('seek', engine?.loop?.from ?? 0),
+    seek: (bar) => ask('seek', { bar }),
+    rewind: () => ask('seek', { bar: engine?.loop?.from ?? 0 }),
+    /** @param {boolean} on */
+    loop: (on) => ask('loop', { on }),
+    toggleLoop: () => ask('loop', { on: !snapshot.looping }),
   },
   /** The engine's own words, while it is heard. */
   engine: () => (alive() ? engine : null),

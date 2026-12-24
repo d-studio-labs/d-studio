@@ -9,7 +9,7 @@ import styles from './app.styles.js'
 /**
  * The display: the timeline and the sound field for whatever `d-studio play` is playing. No audio here:
  * SuperDirt plays, this page follows its clock. The one control is the transport: play and pause with space,
- * rewind with Home, and a click on the timeline's bar ruler to seek.
+ * rewind with Home, r for the loop, and a click on the timeline's bar ruler to seek.
  *
  * @returns {import('react').ReactElement}
  */
@@ -27,6 +27,7 @@ export function App() {
         e.preventDefault()
         store.transport.rewind()
       }
+      if (e.key === 'r') store.transport.toggleLoop() // not l: that is the spatial view's low camera
       const mode = MODES[Number(e.key) - 1]
       if (mode) store.setMode(mode)
     }
