@@ -16,6 +16,7 @@ import {
   DENSE,
   MARGIN,
   DRAG_PX,
+  MARKER_GRAB,
   RULER,
   MINOR_BAR,
   MIN_ROW,
@@ -140,11 +141,52 @@ export function createTimeline(canvas, getState, els) {
   // either way round. A move under DRAG_PX is a click, and seeks. The ruler of a track with no BARS is a window,
   // not the song, so there is nothing to pick there: the drag does nothing (`fixed` is false). The browser sends
   // a click after a drag too: it is dropped, so a drag never also seeks.
-  /** @type {{ x: number, bar: number, x1: number, lo: number, hi: number, moved: boolean, cancelled: boolean, fixed: boolean } | null} */
+  // A press on one of the loop's markers takes hold of it instead (`grab`): the marker follows the pointer to the
+  // nearest bar line, and the other marker stays where it is (`anchor`). Past the other marker the range turns
+  // round, as a drag does, and the two never meet: a range is at least one bar. The marker keeps the distance
+  // between its bar line and where it was grabbed (`off`), so it moves exactly as far as the pointer does.
+  /** @type {{ x: number, bar: number, x1: number, lo: number, hi: number, moved: boolean, cancelled: boolean, fixed: boolean, grab: 'from' | 'to' | null, anchor: number, off: number } | null} */
   let drag = null
   let dropClick = false
   /** the drag that is being shown, if there is one */
   const dragging = () => (drag?.moved && !drag.cancelled && drag.fixed ? drag : null)
+
+  /** @param {number} bar @returns {number} where a bar line is, in client pixels */
+  const lineX = (bar) => {
+    const rect = canvas.getBoundingClientRect()
+    return rect.left + NAME_W + ((bar - from) / spanNow()) * trackWidth()
+  }
+  /** @param {{ clientX: number, clientY: number }} e @returns {'from' | 'to' | null} the loop marker under the pointer */
+  const markerAt = (e) => {
+    const loop = latest?.loop
+    // a track with no BARS has no song to pick bars from: its markers (from --from/--to) stay put
+    if (!loop || latest?.bars == null || !overRuler(e)) return null
+    // a marker hangs off its bar line: `from` to the right of it, `to` to the left
+    const near = (/** @type {number} */ centre) => Math.abs(e.clientX - centre) <= 4.5 + MARKER_GRAB / 2
+    const a = lineX(loop.from) + 4.5
+    const b = lineX(loop.to) - 4.5
+    const hitA = near(a)
+    const hitB = near(b)
+    if (hitA && hitB) return Math.abs(e.clientX - a) <= Math.abs(e.clientX - b) ? 'from' : 'to'
+    return hitA ? 'from' : hitB ? 'to' : null
+  }
+  /** @param {number} clientX @returns {number} the bar line nearest the pointer, kept inside the song */
+  const lineAt = (clientX) => {
+    const x = clientX - canvas.getBoundingClientRect().left - NAME_W
+    return clamp(Math.round(from + (x / trackWidth()) * spanNow()), 0, bars)
+  }
+  /** the bars a drag shows and sends, for the pointer at `clientX`
+   * @param {NonNullable<typeof drag>} d @param {number} clientX @returns {{ lo: number, hi: number }} */
+  const dragBars = (d, clientX) => {
+    if (!d.grab) {
+      const bar = barAt(clientX)
+      return { lo: Math.min(d.bar, bar), hi: Math.max(d.bar, bar) + 1 }
+    }
+    let line = lineAt(clientX - d.off)
+    // never an empty range: on the other marker, the grabbed one stays on the side it came from
+    if (line === d.anchor) line = d.grab === 'from' ? d.anchor - 1 : d.anchor + 1
+    return { lo: Math.min(line, d.anchor), hi: Math.max(line, d.anchor) }
+  }
 
   /** @param {MouseEvent} e */
   const onRulerClick = (e) => {
@@ -156,7 +198,23 @@ export function createTimeline(canvas, getState, els) {
   const onPointerDown = (e) => {
     if (e.button !== 0 || !overRuler(e)) return
     const fixed = latest?.bars != null
-    drag = { x: e.clientX, bar: barAt(e.clientX), x1: e.clientX, lo: 0, hi: 0, moved: false, cancelled: false, fixed }
+    const grab = markerAt(e)
+    const loop = latest?.loop
+    const anchor = loop && grab ? (grab === 'from' ? loop.to : loop.from) : 0
+    const off = loop && grab ? e.clientX - lineX(grab === 'from' ? loop.from : loop.to) : 0
+    drag = {
+      x: e.clientX,
+      bar: barAt(e.clientX),
+      x1: e.clientX,
+      lo: 0,
+      hi: 0,
+      moved: false,
+      cancelled: false,
+      fixed,
+      grab,
+      anchor,
+      off,
+    }
     canvas.setPointerCapture(e.pointerId)
   }
   /** @param {PointerEvent} e */
@@ -165,7 +223,7 @@ export function createTimeline(canvas, getState, els) {
       drag.x1 = e.clientX
       if (Math.abs(e.clientX - drag.x) >= DRAG_PX) drag.moved = true
     }
-    canvas.style.cursor = dragging() ? 'ew-resize' : rulerBar(e) === null ? '' : 'pointer'
+    canvas.style.cursor = dragging() || (!drag && markerAt(e)) ? 'ew-resize' : rulerBar(e) === null ? '' : 'pointer'
   }
   const onPointerCancel = () => {
     drag = null
@@ -176,7 +234,11 @@ export function createTimeline(canvas, getState, els) {
     if (!d?.moved) return // not a drag: the click that follows seeks
     dropClick = true
     setTimeout(() => (dropClick = false)) // the click comes in this same dispatch: gone before the next task
-    if (d.fixed && !d.cancelled) latest?.onRegion(d.lo, d.hi)
+    if (!d.fixed || d.cancelled) return
+    // a marker let go where it was: nothing changed, and each change re-applies the patterns
+    const loop = latest?.loop
+    if (d.grab && loop && d.lo === loop.from && d.hi === loop.to) return
+    latest?.onRegion(d.lo, d.hi)
   }
   /** @param {KeyboardEvent} e */
   const onEscape = (e) => {
@@ -478,9 +540,9 @@ export function createTimeline(canvas, getState, els) {
       const edge = canvas.getBoundingClientRect().left + NAME_W
       const over = live.x1 < edge ? live.x1 - edge : Math.max(0, live.x1 - (edge + trackWidth()))
       if (over) pan((over / trackWidth()) * span * 0.1)
-      const bar = barAt(live.x1)
-      live.lo = Math.min(live.bar, bar)
-      live.hi = Math.max(live.bar, bar) + 1
+      const picked = dragBars(live, live.x1)
+      live.lo = picked.lo
+      live.hi = picked.hi
     }
     timelineView.publish({ follow, zoomed: spanWant > 0, deep: span <= minSpan() })
 
