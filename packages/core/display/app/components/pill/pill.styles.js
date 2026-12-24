@@ -1,0 +1,38 @@
+import { style } from '@vanilla-extract/css'
+
+// a rounded capsule that groups related controls; the buttons inside it are its items
+const group = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 2,
+  height: 26,
+  padding: '0 4px',
+  background: 'var(--pill)',
+  borderRadius: 999,
+})
+
+// one control in a pill: dim until hovered, orange and lifted while it is the chosen tab or switched on
+const item = style({
+  display: 'grid',
+  placeItems: 'center',
+  minWidth: 34,
+  height: 20,
+  padding: '0 10px',
+  font: 'inherit',
+  color: 'var(--ink-dim)',
+  background: 'transparent',
+  border: 0,
+  borderRadius: 999,
+  cursor: 'pointer',
+  selectors: {
+    '&:hover:not(:disabled)': { color: 'var(--ink)' },
+    '&:disabled': { opacity: 0.35, cursor: 'default' },
+    // after the hover rule at the same weight, so a chosen item stays orange under the pointer
+    '&:not(:disabled)[aria-selected="true"], &:not(:disabled)[aria-pressed="true"]': {
+      color: 'var(--accent)',
+      background: 'var(--pill-on)',
+    },
+  },
+})
+
+export default { group, item }

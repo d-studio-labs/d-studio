@@ -5,7 +5,7 @@ const root = style({
   display: 'flex',
   gap: 20,
   alignItems: 'center',
-  padding: '6px 14px',
+  padding: '4px 14px',
   borderTop: '1px solid var(--line)',
   background: 'var(--panel)',
   color: 'var(--ink-dim)',

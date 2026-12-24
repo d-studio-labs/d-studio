@@ -245,7 +245,7 @@ position as `bar.beat.16th`, the BPM, 4/4 and the track's `KEY`. With more parts
 the rows scroll with the mouse wheel. A track with no `BARS` shows the playhead and 32 bars past it.
 
 **Zoom and follow.** Ctrl/cmd + wheel (or a trackpad pinch) zooms round the pointer, down to 4 bars across; the
-`+` and `-` buttons and keys zoom round the playhead, and `0` (or `fit`) shows the whole song again. Shift + wheel
+zoom-in and zoom-out buttons (magnifiers) and the `+` and `-` keys zoom round the playhead, and `0` (or the fit button, `><`) shows the whole song again. Shift + wheel
 (or a sideways swipe) moves along the song. `f` (or `follow`) keeps the playhead in view: when it reaches the right
 edge the view jumps to put it near the left, and it also follows a loop back to its start. Moving by hand turns
 follow off. A new track starts from the whole song.

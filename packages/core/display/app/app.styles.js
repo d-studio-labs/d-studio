@@ -6,6 +6,8 @@ globalStyle(':root', {
     '--bg': '#0e0e0d',
     '--panel': '#151513',
     '--line': '#262622',
+    '--pill': '#1d1d1a',
+    '--pill-on': '#2a2a26',
     '--grid': '#2c2c27',
     '--ink': '#d9d4c7',
     '--ink-dim': '#7d7a70',
