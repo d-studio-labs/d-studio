@@ -138,18 +138,20 @@ export function createTimeline(canvas, getState, els) {
   }
 
   // A drag across the ruler picks the loop's bars: the one under the press through the one under the release,
-  // either way round. A move under DRAG_PX is a click, and seeks. The ruler of a track with no BARS is a window,
-  // not the song, so there is nothing to pick there: the drag does nothing (`fixed` is false). The browser sends
-  // a click after a drag too: it is dropped, so a drag never also seeks.
+  // either way round. It only does that while the loop is on (`picks`), so with the loop off the ruler is just for
+  // moving the playhead; and on a song that has a known length: the ruler of a track with no BARS is a window, not
+  // the song, so there is nothing to pick there. A move under DRAG_PX is a click, and seeks, and so is a drag that
+  // picks nothing: the browser's click lands where the pointer is let go. After a drag that does pick, that click
+  // is dropped, so such a drag never also seeks.
   // A press on one of the loop's markers takes hold of it instead (`grab`): the marker follows the pointer to the
   // nearest bar line, and the other marker stays where it is (`anchor`). Past the other marker the range turns
   // round, as a drag does, and the two never meet: a range is at least one bar. The marker keeps the distance
   // between its bar line and where it was grabbed (`off`), so it moves exactly as far as the pointer does.
-  /** @type {{ x: number, bar: number, x1: number, lo: number, hi: number, moved: boolean, cancelled: boolean, fixed: boolean, grab: 'from' | 'to' | null, anchor: number, off: number } | null} */
+  /** @type {{ x: number, bar: number, x1: number, lo: number, hi: number, moved: boolean, cancelled: boolean, picks: boolean, grab: 'from' | 'to' | null, anchor: number, off: number } | null} */
   let drag = null
   let dropClick = false
   /** the drag that is being shown, if there is one */
-  const dragging = () => (drag?.moved && !drag.cancelled && drag.fixed ? drag : null)
+  const dragging = () => (drag?.moved && !drag.cancelled && drag.picks ? drag : null)
 
   /** @param {number} bar @returns {number} where a bar line is, in client pixels */
   const lineX = (bar) => {
@@ -197,7 +199,7 @@ export function createTimeline(canvas, getState, els) {
   /** @param {PointerEvent} e */
   const onPointerDown = (e) => {
     if (e.button !== 0 || !overRuler(e)) return
-    const fixed = latest?.bars != null
+    const picks = latest?.bars != null && !!latest.loop
     const grab = markerAt(e)
     const loop = latest?.loop
     const anchor = loop && grab ? (grab === 'from' ? loop.to : loop.from) : 0
@@ -210,7 +212,7 @@ export function createTimeline(canvas, getState, els) {
       hi: 0,
       moved: false,
       cancelled: false,
-      fixed,
+      picks,
       grab,
       anchor,
       off,
@@ -231,10 +233,10 @@ export function createTimeline(canvas, getState, els) {
   const onPointerUp = () => {
     const d = drag
     drag = null
-    if (!d?.moved) return // not a drag: the click that follows seeks
+    if (!d?.moved || !d.picks) return // no range to pick: the click that follows seeks, where the pointer is let go
     dropClick = true
     setTimeout(() => (dropClick = false)) // the click comes in this same dispatch: gone before the next task
-    if (!d.fixed || d.cancelled) return
+    if (d.cancelled) return
     // a marker let go where it was: nothing changed, and each change re-applies the patterns
     const loop = latest?.loop
     if (d.grab && loop && d.lo === loop.from && d.hi === loop.to) return
