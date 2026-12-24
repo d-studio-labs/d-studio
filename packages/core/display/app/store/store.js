@@ -50,9 +50,8 @@ function set(patch) {
 /** @param {string} text @param {'ok' | 'error'} [kind] */
 const say = (text, kind = 'ok') => set({ message: { text, kind } })
 
-// the time and the bar and position, which change several times a second
-// `bar` is the footer's, in each view's own words; `position` is bar.beat.16th, the header's, the same in both
-const readout = { time: '', bar: 'bar 1 · 1/4', position: '001.1.1' }
+// the header's time and position, which change several times a second; `position` is bar.beat.16th
+const readout = { time: '', position: '001.1.1' }
 const readoutListeners = new Set()
 /** @param {Partial<typeof readout>} patch */
 function setReadout(patch) {
@@ -168,7 +167,7 @@ export const store = {
     set({ mode: next })
   },
 
-  /** The footer's time and bar: call `fn` on a change (not a React render). @param {(r: typeof readout) => void} fn */
+  /** The header's time and position: call `fn` on a change (not a React render). @param {(r: typeof readout) => void} fn */
   onReadout(fn) {
     readoutListeners.add(fn)
     fn(readout)
@@ -184,8 +183,6 @@ export const store = {
     if (was === (error ?? undefined)) return
     set({ partErrors: error === null ? rest : { ...rest, [name]: error } })
   },
-  /** @param {string} bar */
-  setBar: (bar) => setReadout({ bar }),
 
   // ── for the views' frame loops ──
   /** One tick of shared state per frame, whichever view is drawing. @returns {Frame} */

@@ -39,7 +39,6 @@ import { timelineView } from './timeline-view.js'
  * @property {number} cps
  * @property {{ from: number, to: number } | null} loop
  * @property {string | null} muted the part only the keys play
- * @property {(position: string) => void} onPosition
  * @property {(name: string, error: string | null) => void} onError
  *
  * @typedef {object} TimelineEls the DOM the view writes into (timeline-overlay.js)
@@ -433,11 +432,9 @@ export function createTimeline(canvas, getState, els) {
 
     paintMeters(rows, s, time)
 
-    const pos = position(at)
     const visible = !!shown && at <= shown.bars && at >= from && at <= from + span
     els.playhead.hidden = !visible
     if (visible) els.playhead.style.transform = `translateX(${NAME_W + ((at - from) / span) * (W - NAME_W - MARGIN)}px)`
-    s.onPosition(pos)
   })
 
   let detach = () => {}

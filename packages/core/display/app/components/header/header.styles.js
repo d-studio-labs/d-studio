@@ -15,15 +15,19 @@ const song = style({ display: 'flex', alignItems: 'baseline', gap: 18 })
 const brand = style({ fontFamily: 'var(--sans)', fontWeight: 700, fontSize: 13 })
 const dim = style({ color: 'var(--ink-dim)' })
 const mono = { fontFamily: 'var(--mono)' }
-const clock = style({ ...mono, display: 'flex', gap: 140, fontVariantNumeric: 'tabular-nums' })
-// the transport sits left of the clock without moving it off the middle
-const center = style({ position: 'relative' })
-const transport = style({
+// the transport is the middle column; the time and the position hang off its sides, so it stays centred
+const center = style({ position: 'relative', display: 'grid', placeItems: 'center' })
+const readout = style({
+  ...mono,
   position: 'absolute',
-  right: '100%',
   top: '50%',
-  marginRight: 40,
   transform: 'translateY(-50%)',
+  whiteSpace: 'nowrap',
+  fontVariantNumeric: 'tabular-nums',
+})
+const time = style([readout, { right: '100%', marginRight: 32 }])
+const position = style([readout, { left: '100%', marginLeft: 32 }])
+const transport = style({
   display: 'grid',
   placeItems: 'center',
   width: 28,
@@ -42,4 +46,4 @@ const transport = style({
 globalStyle(`${transport} svg`, { fill: 'currentColor' })
 const tempo = style({ ...mono, display: 'flex', gap: 24, justifyContent: 'flex-end' })
 
-export default { root, song, brand, dim, clock, center, transport, tempo }
+export default { root, song, brand, dim, time, position, center, transport, tempo }

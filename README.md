@@ -416,7 +416,7 @@ control is the transport (play and pause).
 
 ```
 display/app/
-  components/   footer, tabs and the two views (timeline, spatial), one folder each; styles in name.styles.js
+  components/   header, footer, tabs and the two views (timeline, spatial), one folder each; styles in name.styles.js
   store/        the state, outside React: the engine's clock and the track (the views read it every frame)
   webgl/        a small OGL helper: surface, instanced quads, frame loop (the timeline draws with it)
 ```

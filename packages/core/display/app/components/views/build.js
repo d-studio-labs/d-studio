@@ -17,15 +17,7 @@ import { createTimeline } from './timeline'
 const make = {
   spatial: async (canvas) => {
     const { createSpatial } = await import('../../../../engine/spatial.js')
-    return createSpatial(
-      canvas,
-      () => {
-        const s = store.frame()
-        store.setBar(`bar ${Math.floor(s.now) + 1} · ${Math.floor((s.now % 1) * 4) + 1}/4`)
-        return { ...s, cps: store.cps(), field: store.field() }
-      },
-      spatialUi,
-    )
+    return createSpatial(canvas, () => ({ ...store.frame(), cps: store.cps(), field: store.field() }), spatialUi)
   },
 
   timeline: async (canvas, { timeline }) =>
@@ -43,7 +35,6 @@ const make = {
           cps: store.cps(),
           loop: engine?.loop ?? null,
           muted: store.getSnapshot().muted,
-          onPosition: store.setBar,
           onError: store.setPartError,
         }
       },

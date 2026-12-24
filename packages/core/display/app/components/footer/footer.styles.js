@@ -11,10 +11,6 @@ const root = style({
   color: 'var(--ink-dim)',
 })
 
-const strong = style({ color: 'var(--ink)', fontVariantNumeric: 'tabular-nums' })
-
-const mono = style({ fontFamily: 'var(--mono)' })
-
 const state = style({ selectors: { '&[data-on="1"]': { color: 'var(--accent)' } } })
 
 const message = style({
@@ -25,4 +21,4 @@ const message = style({
   selectors: { '&[data-kind="error"]': { color: 'var(--error)' } },
 })
 
-export default { root, strong, mono, state, message }
+export default { root, state, message }

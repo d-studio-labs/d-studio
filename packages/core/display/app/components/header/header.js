@@ -4,9 +4,9 @@ import { TransportButton } from './transport-button.js'
 import styles from './header.styles.js'
 
 /**
- * The bar across the top, the same for both views: the song, the transport, the song time and the
- * position, the tempo and the key. The time and the position change several times a second, so
- * they are written straight into the page.
+ * The bar across the top, the same for both views: the song, the transport in the exact middle with
+ * the song time to its left and the position to its right, the tempo and the key. The time and the
+ * position change several times a second, so they are written straight into the page.
  *
  * @returns {import('react').ReactElement}
  */
@@ -31,11 +31,9 @@ export function Header() {
         <span className={styles.dim}>{track}</span>
       </div>
       <div className={styles.center}>
+        <span className={styles.time} ref={time} />
         <TransportButton />
-        <div className={styles.clock}>
-          <span ref={time} />
-          <span ref={position} />
-        </div>
+        <span className={styles.position} ref={position} />
       </div>
       <div className={styles.tempo}>
         {bpm ? <span>{bpm} BPM</span> : null}
