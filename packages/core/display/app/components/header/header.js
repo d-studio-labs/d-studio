@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { store, useStore } from '../../store'
+import pill from '../pill/pill.styles.js'
 import { TransportButton } from './transport-button.js'
 import styles from './header.styles.js'
 
@@ -28,7 +29,11 @@ export function Header() {
     <header className={styles.root}>
       <div className={styles.song}>
         <strong className={styles.brand}>D-Studio</strong>
-        <span className={styles.dim}>{track}</span>
+        {track ? (
+          <div className={pill.group}>
+            <span className={pill.label}>{track}</span>
+          </div>
+        ) : null}
       </div>
       <div className={styles.center}>
         <span className={styles.time} ref={time} />

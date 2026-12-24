@@ -11,9 +11,8 @@ const root = style({
   background: 'var(--panel)',
   borderBottom: '1px solid var(--line)',
 })
-const song = style({ display: 'flex', alignItems: 'baseline', gap: 18 })
+const song = style({ display: 'flex', alignItems: 'center', gap: 14 })
 const brand = style({ fontFamily: 'var(--sans)', fontWeight: 700, fontSize: 13 })
-const dim = style({ color: 'var(--ink-dim)' })
 const mono = { fontFamily: 'var(--mono)' }
 // the transport is the middle column; the time and the position hang off its sides, so it stays centred
 const center = style({ position: 'relative', display: 'grid', placeItems: 'center' })
@@ -46,4 +45,4 @@ const transport = style({
 globalStyle(`${transport} svg`, { fill: 'currentColor' })
 const tempo = style({ ...mono, display: 'flex', gap: 24, justifyContent: 'flex-end' })
 
-export default { root, song, brand, dim, time, position, center, transport, tempo }
+export default { root, song, brand, time, position, center, transport, tempo }

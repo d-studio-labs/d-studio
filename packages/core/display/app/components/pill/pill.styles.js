@@ -35,4 +35,7 @@ const item = style({
   },
 })
 
-export default { group, item }
+// plain text in a pill, for a name that is shown and not pressed
+const label = style({ padding: '0 10px', color: 'var(--ink)', whiteSpace: 'nowrap' })
+
+export default { group, item, label }

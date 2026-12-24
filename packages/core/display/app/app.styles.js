@@ -11,7 +11,7 @@ globalStyle(':root', {
     '--grid': '#2c2c27',
     '--ink': '#d9d4c7',
     '--ink-dim': '#7d7a70',
-    '--accent': '#f0a14a',
+    '--accent': '#f1efe9',
     '--error': '#ff6b5a',
     '--sans': '"Helvetica Neue", Helvetica, Arial, sans-serif',
     '--mono': 'ui-monospace, SFMono-Regular, Menlo, monospace',
