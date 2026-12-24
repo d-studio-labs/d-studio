@@ -43,6 +43,19 @@ const transport = style({
   },
 })
 globalStyle(`${transport} svg`, { fill: 'currentColor' })
-const tempo = style({ ...mono, display: 'flex', gap: 24, justifyContent: 'flex-end' })
+const tempo = style({ ...mono, display: 'flex', gap: 24, alignItems: 'center', justifyContent: 'flex-end' })
 
-export default { root, song, brand, time, position, center, transport, tempo }
+// the master's peak and loudness: kept in the layout while nothing arrives, so the tempo beside it stays
+// put; lit while the limiter is working; and dropped on a window too narrow to fit it beside the position
+const meter = style({
+  fontVariantNumeric: 'tabular-nums',
+  visibility: 'hidden',
+  selectors: { '&[data-live="1"]': { visibility: 'visible' } },
+  '@media': { '(max-width: 1000px)': { display: 'none' } },
+})
+// the labels set their own colour, so the lit state has to reach them, not the pill
+globalStyle(`${meter}[data-limiting="1"] > span`, { color: 'var(--accent)' })
+const unit = style({ color: 'var(--ink-dim)' })
+const value = style({ display: 'inline-block', minWidth: '5ch', textAlign: 'right' })
+
+export default { root, song, brand, time, position, center, transport, tempo, meter, unit, value }
