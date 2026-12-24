@@ -11,6 +11,7 @@
  * @property {number | null} bars
  * @property {{ from: number, to: number } | null} [loop] the bars playing round and round, if any
  * @property {boolean} [loopable] the loop button has something to turn on (--from/--to, or the track's BARS)
+ * @property {{ from: number, to: number } | null} [region] the bars dragged on the ruler, until they are cleared
  * @property {string | null} [muted] the part only the keys play
  * @property {boolean} playing
  * @property {{ cycle: number, at: number, cps: number } | null} anchor which cycle sounds at which unix time

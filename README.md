@@ -265,7 +265,16 @@ The round button right of play (`R`) loops: lit, the song plays round the bars `
 Unlit, it plays on past the end. Turned on or off while playing, the song carries on from the bar it is on, nothing
 repeated and nothing skipped; a loop it is outside of starts at the loop's first bar. A loop of the whole song
 follows `BARS` when you save the track. With nothing to loop (no `--from`/`--to`, no `BARS`) the button is
-disabled. Play, pause, seek and loop are the only things the display can ask of `play`.
+disabled.
+
+Dragging across the bar numbers picks the loop's bars: from the bar under the press to the one under the release,
+either way round, with a preview while you drag (a move under 4 px is a click, and seeks). The loop goes on at them;
+`R` turns it off and back on at the same bars, and `Escape` forgets them: a loop that was on goes back to what `R`
+had before (`--from`/`--to`, else the whole song), one that was off stays off. Dragging past the edge of a zoomed view
+scrolls it, and ends follow; `Escape` during a drag cancels it. The bars are kept by the running `play`, not by the
+track: a save that shortens the song cuts them (or drops them, if none are left), and a restart forgets them. A track
+with no `BARS` has no song to pick from, so a drag there does nothing. Play, pause, seek, loop and the loop's bars are
+the only things the display can ask of `play`.
 
 **Level meters.** With SuperDirt running, each part's header carries a thin level bar: the part's sound as measured
 on its orbit, smoothed like the spatial legend's; a part on several orbits shows the loudest of them. The field is

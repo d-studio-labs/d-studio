@@ -37,6 +37,7 @@ const make = {
           muted: store.getSnapshot().muted,
           onError: store.setPartError,
           onSeek: store.transport.seek,
+          onRegion: store.transport.region,
         }
       },
       /** @type {import('./timeline/timeline.js').TimelineEls} */ (timeline),

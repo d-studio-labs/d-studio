@@ -11,14 +11,28 @@ const TRACK_ENTRY = /\/tracks\/([^/]+)\/index\.js$/
 const VIRTUAL_TRACKS = 'virtual:d-studio-tracks'
 const RESOLVED_VIRTUAL_TRACKS = '\0' + VIRTUAL_TRACKS
 
-// the furthest bar a seek may name: no song is this long, and it keeps a stray number out of the scheduler
+// the furthest bar a command may name: no song is this long, and it keeps a stray number out of the scheduler
 const MAX_BAR = 100000
-// what the page may ask `play` to do: each command, and the one field it carries (null: none) with its check
+const isBar = (v) => typeof v === 'number' && v >= 0 && v <= MAX_BAR
+const isWholeBar = (v) => Number.isInteger(v) && v >= 0 && v <= MAX_BAR
+const wholeBar = { ok: isWholeBar, hint: `a whole bar, 0 to ${MAX_BAR}` }
+/**
+ * What the page may ask `play` to do: each command, the fields it carries (null: none) each with its check, and
+ * `check`, for what the fields must be together. `play` checks again what only it can know (the song's length).
+ *
+ * @type {Record<string, null | {
+ *   fields: Record<string, { ok: (v: unknown) => boolean, hint: string }>,
+ *   check?: (args: Record<string, any>) => boolean,
+ *   hint?: string,
+ * }>}
+ */
 const COMMANDS = {
   play: null,
   pause: null,
-  seek: { field: 'bar', ok: (v) => typeof v === 'number' && v >= 0 && v <= MAX_BAR, hint: `a bar, 0 to ${MAX_BAR}` },
-  loop: { field: 'on', ok: (v) => typeof v === 'boolean', hint: 'true or false' },
+  seek: { fields: { bar: { ok: isBar, hint: `a bar, 0 to ${MAX_BAR}` } } },
+  loop: { fields: { on: { ok: (v) => typeof v === 'boolean', hint: 'true or false' } } },
+  region: { fields: { from: wholeBar, to: wholeBar }, check: (a) => a.to > a.from, hint: '"to" after "from"' },
+  clearRegion: null,
 }
 const CONTROL_HEADER = 'x-d-studio'
 // a command nobody picked up in this long (no `play` running) is dropped, not carried out much later
@@ -107,12 +121,20 @@ export function studio({ projectDir = process.cwd() } = {}) {
             res.statusCode = 400
             return res.end(`command: one of ${Object.keys(COMMANDS).join(', ')}\n`)
           }
-          const takes = COMMANDS[/** @type {keyof typeof COMMANDS} */ (command)]
-          if (takes && !takes.ok(sent[takes.field])) {
-            res.statusCode = 400
-            return res.end(`${command}: ${takes.field} must be ${takes.hint}\n`)
+          const takes = COMMANDS[command]
+          /** @type {Record<string, unknown>} */
+          const args = {}
+          for (const [name, field] of Object.entries(takes?.fields ?? {})) {
+            if (!field.ok(sent[name])) {
+              res.statusCode = 400
+              return res.end(`${command}: ${name} must be ${field.hint}\n`)
+            }
+            args[name] = sent[name]
           }
-          const args = takes ? { [takes.field]: sent[takes.field] } : {}
+          if (takes?.check && !takes.check(args)) {
+            res.statusCode = 400
+            return res.end(`${command}: ${takes.hint}\n`)
+          }
           queue = [...queue, { command, args, at: Date.now() }].slice(-QUEUE_MAX)
           res.statusCode = 204
           res.end()
