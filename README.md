@@ -256,7 +256,8 @@ to that bar (the hand cursor shows where a click works), playing or paused: whil
 bar's, while paused only the playhead moves, and play starts from there. The buttons are disabled until `play` is
 running. The playhead follows what you hear: the notes already sent (up to the 0.4 s latency) and any held note
 ring out, on a pause, a rewind and a seek alike, nothing is silenced, so after a pause the playhead runs on for the
-notes still sounding and stops where they end, and playing again starts from there, without a jump, even if you press
+notes still sounding and slows to a stop (the last 0.3 s of that run ease out, like a record spinning down, so it
+comes to rest up to 0.3 s after the last note), and playing again starts from there, without a jump, even if you press
 it before the playhead has stopped. A seek and a rewind move it at once. A save while paused hot-swaps the track and
 stays on the bar. In a loop
 (`--from 96 --to 128`) a click outside the loop does nothing and rewind goes to the loop's first bar.

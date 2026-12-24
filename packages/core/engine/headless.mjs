@@ -206,7 +206,7 @@ const resume = async () => {
   const tick = scheduler.lastTick
   // after a pause its anchor is still the page's (what was sent plays on); after a seek or a loop change the page
   // is told the old position is gone
-  const outgoing = display.playing ? null : display.anchor
+  const outgoing = display.playing || !display.anchor ? null : { ...display.anchor, floor: display.floor }
   // A stop a moment ago (a seek, the loop or a range, while playing) leaves the last tick's window sent, up to the
   // clock's lookahead ahead of now. start() puts the first tick at now + minLatency, so the new notes would sound up
   // to that much (0.14 to 0.24 s) before the tail's end. Wait until the tail ends: after a real pause it already has.
