@@ -236,7 +236,7 @@ npm run display                   # timeline and spatial views in the browser; k
 ### The timeline view
 
 `npm run display` opens on the **timeline** (key `1`, or `#timeline` in the URL): the whole song on one screen,
-read-only. One row per part; a clip is a run of bars where the part has events (so a part that `during()` keeps
+and nothing in it edits a part. One row per part; a clip is a run of bars where the part has events (so a part that `during()` keeps
 out of the break shows a gap), with its notes drawn inside as bars: pitched parts by pitch, sample parts one
 line per sample name. A song too wide for the screen shows each bar's pitch range instead of its notes. The playhead
 follows `d-studio play`, including a `--from`/`--to` loop (marked on the ruler). A part played only by the keys
@@ -249,6 +249,12 @@ the rows scroll with the mouse wheel. A track with no `BARS` shows the playhead 
 (or a sideways swipe) moves along the song. `f` (or `follow`) keeps the playhead in view: when it reaches the right
 edge the view jumps to put it near the left, and it also follows a loop back to its start. Moving by hand turns
 follow off. A new track starts from the whole song.
+
+**Transport.** The round button left of the clock plays and pauses `d-studio play` (space does the same). It is
+disabled until `play` is running. Pausing holds the playhead on the bar it stopped at, and playing again continues
+from there in time; the notes already sent (up to the 0.4 s latency) and any held note ring out, nothing is
+silenced. A save while paused hot-swaps the track and stays paused. `npm run play -- velvet --paused` starts the
+engine silent, for the button to start. The only thing the display can ask of `play` is this.
 
 **Level meters.** With SuperDirt running, each part's header carries a thin level bar: the part's sound as measured
 on its orbit, smoothed like the spatial legend's; a part on several orbits shows the loudest of them. The field is
@@ -348,6 +354,7 @@ d-studio check            # headless: parses every part, prints events per cycle
 d-studio check -- velvet  # just one track
 d-studio play             # the engine: Strudel's scheduler in Node → timed OSC to SuperDirt
 d-studio play -- velvet --from 0 --to 16   # loop a bar range
+d-studio play -- velvet --paused           # start silent: the display's play button starts it
 d-studio export -- velvet  # render a track to exports/*.wav
 d-studio samples          # download drum machine samples (909 + 808 by default)
 d-studio ping             # one sound over OSC, no Strudel: is SuperDirt listening?
@@ -404,7 +411,8 @@ packages/create/
 ## The display
 
 `npm run display` serves `packages/core/display/`: a React app in plain JavaScript (`.js` files, JSX included) with
-types in JSDoc, checked by `tsc` (`checkJs`). It follows `d-studio play`'s clock; there is no audio and no controls.
+types in JSDoc, checked by `tsc` (`checkJs`). It follows `d-studio play`'s clock; there is no audio, and the only
+control is the transport (play and pause).
 
 ```
 display/app/

@@ -64,11 +64,28 @@ function setReadout(patch) {
 const alive = () => !!engine && unixNow() - heardAt < 3
 const cpsOf = () => engine?.anchor?.cps ?? (engine?.bpm ? engine.bpm / 240 : 0)
 
-// the song bar (the scheduler counts from 0, a looped play --from/--to plays bars from..to)
+// the song bar (the scheduler counts from 0, a looped play --from/--to plays bars from..to); while the engine
+// is stopped, the bar it holds, so a pause leaves the playhead where the song stopped
 function now() {
-  const a = engine?.anchor
-  if (!engine || !alive() || !engine.playing || !a) return 0
-  return songBar(a.cycle + (unixNow() - a.at) * a.cps, engine.loop)
+  if (!engine || !alive()) return 0
+  const a = engine.anchor
+  if (engine.playing && a) return songBar(a.cycle + (unixNow() - a.at) * a.cps, engine.loop)
+  return songBar(engine.held ?? 0, engine.loop)
+}
+
+/**
+ * Ask `d-studio play` to play or pause. Only to an engine that is heard: nothing is sent to wait for one.
+ * The answer is the engine's next post (the page learns what happened from the clock, as for everything else).
+ *
+ * @param {'play' | 'pause'} command
+ */
+function ask(command) {
+  if (!alive()) return
+  fetch('/__control', {
+    method: 'POST',
+    headers: { 'x-d-studio': '1', 'content-type': 'application/json' },
+    body: JSON.stringify({ command }),
+  }).catch(() => {})
 }
 
 /** @param {Engine | null} next */
@@ -184,6 +201,12 @@ export const store = {
   cps: cpsOf,
   /** The measured sound field (60 Hz), or null when none arrived in the last half second. */
   field: () => (field && performance.now() - field.at < 500 ? field.v : null),
+  /** The transport: play and pause the engine, whichever it is doing now; `toggle` follows the shown state. */
+  transport: {
+    play: () => ask('play'),
+    pause: () => ask('pause'),
+    toggle: () => ask(snapshot.state === 'playing' ? 'pause' : 'play'),
+  },
   /** The engine's own words, while it is heard. */
   engine: () => (alive() ? engine : null),
   /** The running track's BARS and KEY. */

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { store, useStore } from '../../../store'
 import { CLIPS } from './timeline.constants.js'
 import { TimelineTools } from './timeline-tools.js'
+import { TransportButton } from './transport-button.js'
 import styles from './timeline.styles.js'
 
 /** @typedef {import('./timeline.js').TimelineEls} TimelineEls */
@@ -62,9 +63,12 @@ export function TimelineOverlay({ els, hidden }) {
           <strong className={styles.brand}>D-Studio</strong>
           <span className={styles.dim}>{track}</span>
         </div>
-        <div className={styles.clock}>
-          <span ref={time} />
-          <span ref={position} />
+        <div className={styles.center}>
+          <TransportButton />
+          <div className={styles.clock}>
+            <span ref={time} />
+            <span ref={position} />
+          </div>
         </div>
         <div className={styles.tempo}>
           {bpm ? <span>{bpm} BPM</span> : null}
