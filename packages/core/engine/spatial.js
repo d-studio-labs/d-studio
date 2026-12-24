@@ -306,7 +306,7 @@ export function createSpatial(canvas, getState, ui) {
     program: new Program(gl, {
       vertex: headVertex,
       fragment: headFragment,
-      uniforms: { uPx: uniforms.uPx, uAccent: { value: hex('#f0a14a') } },
+      uniforms: { uPx: uniforms.uPx, uAccent: { value: hex(css('--accent')) } },
       transparent: true,
       depthTest: false,
     }),

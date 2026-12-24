@@ -5,7 +5,9 @@
 // and a meter in this pane every 3 s while something plays:
 //   master  peak −7.2 dB · ≈ −15.8 LUFS            (· limiting 1.3 dB when it works)
 // LUFS here is an estimate (K-weighted, ~3 s average, no gating): close enough
-// to compare against a reference, not for mastering.
+// to compare against a reference, not for mastering. The same numbers go to `d-studio display`
+// as /meter (peak before the limiter, peak after it, loudness; 4 Hz) on DSTUDIO_FIELD_PORT
+// (default 57130), the port the spatial view's field uses.
 //
 // Ducking, like the browser's: a sound with .duckorbit("3:5") dips orbits 3 and 5
 // as it plays (their delay and reverb tails too), then lets them back in.
@@ -38,6 +40,7 @@ var duckBus = Bus.audio(server, numOrbits);   // one duck amount per orbit, summ
 var ceiling = -1.dbamp;
 var parse = { |v| v.asString.split($ ).reject(_.isEmpty).collect(_.asFloat) };   // "3 5" or 3.0
 var peakPre = 0, peakPost = 0, loudness = -inf;
+var displayAddr = NetAddr("127.0.0.1", ("DSTUDIO_FIELD_PORT".getenv ?? "57130").asInteger);
 
 // the console's band slots and aliases, from eq-bands.json (the JS params are built from it too)
 var table = (thisProcess.nowExecutingPath.dirname +/+ "eq-bands.json").parseYAMLFile;
@@ -218,6 +221,7 @@ OSCdef(\dstudioMeter, { |msg|
 	peakPre = max(peakPre, msg[3]);
 	peakPost = max(peakPost, msg[4]);
 	loudness = -0.691 + (10 * msg[5].max(1e-12).log10);
+	displayAddr.sendMsg('/meter', msg[3], msg[4], loudness);
 }, '/dstudio/meter');
 
 if ("DIRT_METER".getenv != "0") {

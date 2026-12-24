@@ -15,19 +15,10 @@ const views = style({
   top: 10,
   left: 12,
   display: 'flex',
-  gap: 4,
+  gap: 8,
   flexWrap: 'wrap',
-  maxWidth: '62%',
+  maxWidth: 'calc(100% - 330px)', // stops short of the legend on the right
   pointerEvents: 'auto',
-})
-const button = style({
-  font: 'inherit',
-  color: 'var(--ink-dim)',
-  background: 'rgb(14 14 13 / 0.7)',
-  border: '1px solid var(--line)',
-  padding: '2px 8px',
-  cursor: 'pointer',
-  selectors: { '&[data-on="1"]': { color: 'var(--accent)', borderColor: 'var(--accent)' } },
 })
 
 const legend = style({
@@ -64,4 +55,4 @@ const crowd = style({
   selectors: { '&:empty': { display: 'none' } },
 })
 
-export default { root, views, button, legend, row, swatch, level, fill, crowd }
+export default { root, views, legend, row, swatch, level, fill, crowd }

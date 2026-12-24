@@ -1,8 +1,9 @@
 // ── The display's state: the engine's clock, the sound field, the track, the tab ──
 // Outside React on purpose. The clock and the field change 60 times a second and are read by the
-// views' frame loops; React only hears about what changes rarely (the snapshot) and the footer's
-// time and bar are written straight into the page (`readout`).
+// views' frame loops; React only hears about what changes rarely (the snapshot) and the header's
+// time, position and master meter are written straight into the page (`readout`).
 import { TRACKS } from 'virtual:d-studio-tracks'
+import { createMeter } from '../../../engine/meter.js'
 import { position, songBar, songTime } from '../../../engine/time.js'
 import { MODES } from './store.types.js'
 
@@ -22,6 +23,8 @@ let lanes = []
 let meta = { bars: /** @type {number | null} */ (null), key: /** @type {string | null} */ (null) }
 /** @type {{ at: number, v: number[] } | null} */
 let field = null
+/** the master's peak and loudness, from superdirt/master.scd's /meter */
+const meter = createMeter()
 
 /** @param {string} hash @returns {Mode} */
 const modeFrom = (hash) => /** @type {Mode} */ (MODES.find((m) => hash === `#${m}`) ?? 'timeline')
@@ -50,9 +53,9 @@ function set(patch) {
 /** @param {string} text @param {'ok' | 'error'} [kind] */
 const say = (text, kind = 'ok') => set({ message: { text, kind } })
 
-// the time and the bar and position, which change several times a second
-// `bar` is the footer's, in each view's own words; `position` is bar.beat.16th, the header's, the same in both
-const readout = { time: '', bar: 'bar 1 · 1/4', position: '001.1.1' }
+// the header's time and position, and the master meter's pill, which change several times a second;
+// `position` is bar.beat.16th, and the meter's fields are the strings (and flags) engine/meter.js says to show
+const readout = { time: '', position: '001.1.1', live: false, peak: '', lufs: '', limiting: false, detail: '' }
 const readoutListeners = new Set()
 /** @param {Partial<typeof readout>} patch */
 function setReadout(patch) {
@@ -146,6 +149,7 @@ fetch('/__engine')
 if (import.meta.hot) {
   import.meta.hot.on('studio:engine', hear)
   import.meta.hot.on('studio:field', (v) => (field = { at: performance.now(), v }))
+  import.meta.hot.on('studio:meter', (v) => meter.push(v[0], v[1], v[2], performance.now()))
   // syntax errors: keep the view, show the error instead of an overlay
   import.meta.hot.on('vite:error', ({ err }) =>
     say(`${err.message.split('\n')[0]} — showing the last good version`, 'error'),
@@ -168,7 +172,7 @@ export const store = {
     set({ mode: next })
   },
 
-  /** The footer's time and bar: call `fn` on a change (not a React render). @param {(r: typeof readout) => void} fn */
+  /** The header's time and position: call `fn` on a change (not a React render). @param {(r: typeof readout) => void} fn */
   onReadout(fn) {
     readoutListeners.add(fn)
     fn(readout)
@@ -184,8 +188,6 @@ export const store = {
     if (was === (error ?? undefined)) return
     set({ partErrors: error === null ? rest : { ...rest, [name]: error } })
   },
-  /** @param {string} bar */
-  setBar: (bar) => setReadout({ bar }),
 
   // ── for the views' frame loops ──
   /** One tick of shared state per frame, whichever view is drawing. @returns {Frame} */
@@ -196,7 +198,7 @@ export const store = {
     if (state !== snapshot.state) set({ state })
     const cps = cpsOf()
     const time = cps ? songTime(cycle, cps, engine?.bars ?? undefined) : ''
-    setReadout({ time, position: position(cycle) })
+    setReadout({ time, position: position(cycle), ...meter.readout(performance.now()) })
     return { lanes, now: cycle, playing }
   },
   cps: cpsOf,

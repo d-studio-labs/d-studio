@@ -245,7 +245,7 @@ position as `bar.beat.16th`, the BPM, 4/4 and the track's `KEY`. With more parts
 the rows scroll with the mouse wheel. A track with no `BARS` shows the playhead and 32 bars past it.
 
 **Zoom and follow.** Ctrl/cmd + wheel (or a trackpad pinch) zooms round the pointer, down to 4 bars across; the
-`+` and `-` buttons and keys zoom round the playhead, and `0` (or `fit`) shows the whole song again. Shift + wheel
+zoom-in and zoom-out buttons (magnifiers) and the `+` and `-` keys zoom round the playhead, and `0` (or the fit button, `><`) shows the whole song again. Shift + wheel
 (or a sideways swipe) moves along the song. `f` (or `follow`) keeps the playhead in view: when it reaches the right
 edge the view jumps to put it near the left, and it also follows a loop back to its start. Moving by hand turns
 follow off. A new track starts from the whole song.
@@ -262,10 +262,17 @@ measured per orbit, so where another part plays on the same orbit, a part's mete
 (inside its clips, plus a bar's tail). With no field arriving (`dirt` not running), the bars are not shown: nothing is
 guessed from the score.
 
+**Master meter.** With SuperDirt running, the header ends in a pill with the master bus's sample peak (`peak -3.1 dB`,
+the loudest sample of the last 3 s, after the limiter) and its short-term loudness (`-14.2 LUFS`). The loudness is the
+estimate the `dirt` console prints (`master peak … ≈ … LUFS`): K-weighted over about 3 s, ungated, so close enough to
+compare with a reference, not for mastering; and the peak is a sample peak, not a true peak. Hover for the headroom
+to 0 dBFS, and the pill turns light while the limiter (ceiling −1 dB) is reducing the signal. Nothing is shown
+while `dirt` is not sending, and on a window narrower than 1000 px, where it would not fit beside the position.
+
 ### The spatial view
 
 The **spatial** tab (key `2`, or `#spatial`) shows the sound field
-round the listener, as a cloud of points. Front is up the screen from the head at the centre (the orange stem
+round the listener, as a cloud of points. Front is up the screen from the head at the centre (the light stem
 is its nose, the dots either side its ears), left and right are the sides, behind is down the screen. Drag to
 look from another side.
 
@@ -416,7 +423,7 @@ control is the transport (play and pause).
 
 ```
 display/app/
-  components/   footer, tabs and the two views (timeline, spatial), one folder each; styles in name.styles.js
+  components/   header, footer, tabs and the two views (timeline, spatial), one folder each; styles in name.styles.js
   store/        the state, outside React: the engine's clock and the track (the views read it every frame)
   webgl/        a small OGL helper: surface, instanced quads, frame loop (the timeline draws with it)
 ```
@@ -432,11 +439,11 @@ display/app/
 
 ## Environment
 
-| Variable             | Default                                                 | What                                                                                        |
-| -------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `DIRT_LATENCY`       | `0.4`                                                   | seconds events go out ahead                                                                 |
-| `DIRT_PORT`          | `57120`                                                 | where the engine sends OSC                                                                  |
-| `DIRT_SPACE`         | `binaural`                                              | `binaural`, `stereo` or `off`                                                               |
-| `SCLANG`             | `/Applications/SuperCollider.app/Contents/MacOS/sclang` | where sclang lives                                                                          |
-| `STUDIO_URL`         | `http://localhost:5173`                                 | where `d-studio display`'s dev server runs; the engine posts its clock there                |
-| `DSTUDIO_FIELD_PORT` | `57130`                                                 | UDP port the dirt side sends the spatial view's field to, and `d-studio display` listens on |
+| Variable             | Default                                                 | What                                                                                                             |
+| -------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `DIRT_LATENCY`       | `0.4`                                                   | seconds events go out ahead                                                                                      |
+| `DIRT_PORT`          | `57120`                                                 | where the engine sends OSC                                                                                       |
+| `DIRT_SPACE`         | `binaural`                                              | `binaural`, `stereo` or `off`                                                                                    |
+| `SCLANG`             | `/Applications/SuperCollider.app/Contents/MacOS/sclang` | where sclang lives                                                                                               |
+| `STUDIO_URL`         | `http://localhost:5173`                                 | where `d-studio display`'s dev server runs; the engine posts its clock there                                     |
+| `DSTUDIO_FIELD_PORT` | `57130`                                                 | UDP port the dirt side sends the spatial view's field and the master meter to, and `d-studio display` listens on |

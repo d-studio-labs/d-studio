@@ -172,26 +172,8 @@ const tools = style({
   borderTop: '1px solid var(--line)',
   pointerEvents: 'auto',
 })
-const tool = style({
-  minWidth: 30,
-  height: 24,
-  padding: '0 9px',
-  font: 'inherit',
-  color: 'var(--ink-dim)',
-  background: 'transparent',
-  border: '1px solid var(--line)',
-  borderRadius: 6,
-  cursor: 'pointer',
-  selectors: {
-    '&:hover:not(:disabled)': { color: 'var(--ink)' },
-    '&:disabled': { opacity: 0.35, cursor: 'default' },
-    '&[aria-pressed="true"]': { color: 'var(--accent)' },
-  },
-})
-
 export default {
   tools,
-  tool,
   root,
   ruler,
   foot,

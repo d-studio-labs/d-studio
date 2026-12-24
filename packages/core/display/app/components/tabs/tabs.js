@@ -1,6 +1,6 @@
 import { MODES } from '../../store/store.types.js'
 import { store, useStore } from '../../store'
-import styles from './tabs.styles.js'
+import pill from '../pill/pill.styles.js'
 
 /**
  * The views, one tab each (keys 1 and 2).
@@ -10,11 +10,11 @@ import styles from './tabs.styles.js'
 export function Tabs() {
   const { mode } = useStore()
   return (
-    <nav className={styles.nav} role="tablist">
+    <nav className={pill.group} role="tablist">
       {MODES.map((m, i) => (
         <button
           key={m}
-          className={styles.tab}
+          className={pill.item}
           role="tab"
           aria-selected={m === mode}
           title={`key ${i + 1}`}

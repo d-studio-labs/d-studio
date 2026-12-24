@@ -11,19 +11,22 @@ const root = style({
   background: 'var(--panel)',
   borderBottom: '1px solid var(--line)',
 })
-const song = style({ display: 'flex', alignItems: 'baseline', gap: 18 })
+const song = style({ display: 'flex', alignItems: 'center', gap: 14 })
 const brand = style({ fontFamily: 'var(--sans)', fontWeight: 700, fontSize: 13 })
-const dim = style({ color: 'var(--ink-dim)' })
 const mono = { fontFamily: 'var(--mono)' }
-const clock = style({ ...mono, display: 'flex', gap: 140, fontVariantNumeric: 'tabular-nums' })
-// the transport sits left of the clock without moving it off the middle
-const center = style({ position: 'relative' })
-const transport = style({
+// the transport is the middle column; the time and the position hang off its sides, so it stays centred
+const center = style({ position: 'relative', display: 'grid', placeItems: 'center' })
+const readout = style({
+  ...mono,
   position: 'absolute',
-  right: '100%',
   top: '50%',
-  marginRight: 40,
   transform: 'translateY(-50%)',
+  whiteSpace: 'nowrap',
+  fontVariantNumeric: 'tabular-nums',
+})
+const time = style([readout, { right: '100%', marginRight: 32 }])
+const position = style([readout, { left: '100%', marginLeft: 32 }])
+const transport = style({
   display: 'grid',
   placeItems: 'center',
   width: 28,
@@ -40,6 +43,19 @@ const transport = style({
   },
 })
 globalStyle(`${transport} svg`, { fill: 'currentColor' })
-const tempo = style({ ...mono, display: 'flex', gap: 24, justifyContent: 'flex-end' })
+const tempo = style({ ...mono, display: 'flex', gap: 24, alignItems: 'center', justifyContent: 'flex-end' })
 
-export default { root, song, brand, dim, clock, center, transport, tempo }
+// the master's peak and loudness: kept in the layout while nothing arrives, so the tempo beside it stays
+// put; lit while the limiter is working; and dropped on a window too narrow to fit it beside the position
+const meter = style({
+  fontVariantNumeric: 'tabular-nums',
+  visibility: 'hidden',
+  selectors: { '&[data-live="1"]': { visibility: 'visible' } },
+  '@media': { '(max-width: 1000px)': { display: 'none' } },
+})
+// the labels set their own colour, so the lit state has to reach them, not the pill
+globalStyle(`${meter}[data-limiting="1"] > span`, { color: 'var(--accent)' })
+const unit = style({ color: 'var(--ink-dim)' })
+const value = style({ display: 'inline-block', minWidth: '5ch', textAlign: 'right' })
+
+export default { root, song, brand, time, position, center, transport, tempo, meter, unit, value }
