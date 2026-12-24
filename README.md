@@ -254,9 +254,11 @@ follow off. A new track starts from the whole song.
 and the one left of it goes back to the start (`Home`). Clicking the bar numbers along the top of the timeline moves
 to that bar (the hand cursor shows where a click works), playing or paused: while playing the next notes are that
 bar's, while paused only the playhead moves, and play starts from there. The buttons are disabled until `play` is
-running. Pausing holds the playhead on the bar it stopped at, and playing again continues from there in time; the
-notes already sent (up to the 0.4 s latency) and any held note ring out, on a pause, a rewind and a seek alike,
-nothing is silenced. A save while paused hot-swaps the track and stays on the bar. In a loop
+running. The playhead follows what you hear: the notes already sent (up to the 0.4 s latency) and any held note
+ring out, on a pause, a rewind and a seek alike, nothing is silenced, so after a pause the playhead runs on for the
+notes still sounding and stops where they end, and playing again starts from there, without a jump, even if you press
+it before the playhead has stopped. A seek and a rewind move it at once. A save while paused hot-swaps the track and
+stays on the bar. In a loop
 (`--from 96 --to 128`) a click outside the loop does nothing and rewind goes to the loop's first bar.
 `npm run play -- velvet --paused` starts the engine silent, for the button to start.
 

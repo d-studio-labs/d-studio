@@ -76,7 +76,11 @@ const STUDIO = process.env.STUDIO_URL ?? 'http://localhost:5173'
 const DISPLAY = `${STUDIO}/__engine`
 const CONTROL = `${STUDIO}/__control`
 // `loop`: the looped bars; `loopable`: the loop button has something to turn on; `muted`: the part only the keys play;
-// `held`: while stopped, the scheduler cycle the song stands on (the page holds the playhead there)
+// `held`: while stopped, the scheduler cycle the song stands on (the page holds the playhead there);
+// `floor`: the cycle the current stretch of playing started on (the playhead is never behind it: it waits there
+// until the first new notes sound, LATENCY after the press). A pause keeps `anchor`, so the playhead follows the
+// audio on to `held`, the end of what was already sent, and stops there; a play pressed before it gets there hands
+// that anchor over as `tail`, so the playhead keeps following the old audio until the new notes begin
 const display = {
   track: trackName,
   bpm: null,
@@ -88,6 +92,8 @@ const display = {
   playing: false,
   anchor: null,
   held: null,
+  floor: null,
+  tail: null,
 }
 const show = () =>
   fetch(DISPLAY, {
@@ -173,6 +179,14 @@ let held = 0
 const heard = () => (scheduler.started ? scheduler.now() - LATENCY * scheduler.cps : held)
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const heldAt = () => songTime(songBar(held, loop), scheduler.cps, display.bars ?? undefined)
+// Stand on `held` with nothing playing: the playhead jumps there. (A pause is the one stop that does not call this:
+// what was sent still sounds, so its anchor stays and the playhead runs on to `held`.)
+const hold = () => {
+  display.held = held
+  display.anchor = null
+  display.floor = null
+  display.tail = null
+}
 
 const pause = () => {
   if (!scheduler.started) return
@@ -181,8 +195,8 @@ const pause = () => {
   report()
   stats.events = 0
   display.playing = false
-  display.anchor = null
   display.held = held
+  display.tail = null
   show()
   console.log(`⏸ ${clock()} paused at ${heldAt()}`)
 }
@@ -190,6 +204,9 @@ const pause = () => {
 const resume = async () => {
   if (scheduler.started) return
   const tick = scheduler.lastTick
+  // after a pause its anchor is still the page's (what was sent plays on); after a seek or a loop change the page
+  // is told the old position is gone
+  const outgoing = display.playing ? null : display.anchor
   // A stop a moment ago (a seek, the loop or a range, while playing) leaves the last tick's window sent, up to the
   // clock's lookahead ahead of now. start() puts the first tick at now + minLatency, so the new notes would sound up
   // to that much (0.14 to 0.24 s) before the tail's end. Wait until the tail ends: after a real pause it already has.
@@ -202,6 +219,8 @@ const resume = async () => {
   // not at the first event, which a rest can put bars away
   for (let i = 0; i < 50 && scheduler.lastTick === tick; i++) await sleep(10)
   display.anchor = { cycle: scheduler.lastBegin, at: toUnix(scheduler.lastTick + LATENCY), cps: scheduler.cps }
+  display.floor = held
+  display.tail = outgoing
   display.playing = true
   display.held = null
   show()
@@ -225,7 +244,7 @@ const seek = async (bar) => {
   }
   held = cycleOf(bar)
   if (wasPlaying) return resume()
-  display.held = held
+  hold()
   show()
   console.log(`⏭ ${clock()} at ${heldAt()}`)
 }
@@ -285,7 +304,7 @@ const moveLoop = async (next) => {
   held = cycleOf(!loop || (at >= loop.from && at < loop.to) ? at : loop.from)
   console.log(loop ? `🔁 ${clock()} looping bars ${loop.from}–${loop.to}` : `➡ ${clock()} loop off, playing on`)
   if (wasPlaying) return resume()
-  display.held = held
+  hold()
   show()
 }
 

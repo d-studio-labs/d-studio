@@ -70,13 +70,23 @@ function setReadout(patch) {
 const alive = () => !!engine && unixNow() - heardAt < 3
 const cpsOf = () => engine?.anchor?.cps ?? (engine?.bpm ? engine.bpm / 240 : 0)
 
-// the song bar (the scheduler counts from 0, a looped play --from/--to plays bars from..to); while the engine
-// is stopped, the bar it holds, so a pause leaves the playhead where the song stopped
+// the song bar you hear (the scheduler counts from 0, a looped play --from/--to plays bars from..to). The anchor
+// says which cycle sounds when. A resume's anchor is LATENCY ahead, so until its notes sound the playhead waits on
+// the cycle the stretch started on (the floor), and after a pause what was already sent plays on: the playhead
+// runs to the held cycle and stops there. A play pressed before it got there hands over that anchor (the tail), and
+// the playhead goes on with it until the new notes begin. Nothing to follow (a seek, or never played): the held bar.
 function now() {
   if (!engine || !alive()) return 0
   const a = engine.anchor
-  if (engine.playing && a) return songBar(a.cycle + (unixNow() - a.at) * a.cps, engine.loop)
-  return songBar(engine.held ?? 0, engine.loop)
+  if (!a) return songBar(engine.held ?? 0, engine.loop)
+  const t = unixNow()
+  let cycle = a.cycle + (t - a.at) * a.cps
+  if (engine.floor != null) {
+    const k = engine.tail
+    cycle = Math.max(cycle, k ? Math.min(k.cycle + (t - k.at) * k.cps, engine.floor) : engine.floor)
+  }
+  if (!engine.playing) cycle = Math.min(cycle, engine.held ?? 0)
+  return songBar(cycle, engine.loop)
 }
 
 /**
