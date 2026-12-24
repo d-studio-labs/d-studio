@@ -11,10 +11,15 @@ const TRACK_ENTRY = /\/tracks\/([^/]+)\/index\.js$/
 const VIRTUAL_TRACKS = 'virtual:d-studio-tracks'
 const RESOLVED_VIRTUAL_TRACKS = '\0' + VIRTUAL_TRACKS
 
-// what the page may ask `play` to do
-const COMMANDS = new Set(['play', 'pause', 'seek'])
 // the furthest bar a seek may name: no song is this long, and it keeps a stray number out of the scheduler
 const MAX_BAR = 100000
+// what the page may ask `play` to do: each command, and the one field it carries (null: none) with its check
+const COMMANDS = {
+  play: null,
+  pause: null,
+  seek: { field: 'bar', ok: (v) => typeof v === 'number' && v >= 0 && v <= MAX_BAR, hint: `a bar, 0 to ${MAX_BAR}` },
+  loop: { field: 'on', ok: (v) => typeof v === 'boolean', hint: 'true or false' },
+}
 const CONTROL_HEADER = 'x-d-studio'
 // a command nobody picked up in this long (no `play` running) is dropped, not carried out much later
 const COMMAND_TTL_MS = 2000
@@ -30,7 +35,7 @@ const QUEUE_MAX = 16
  */
 export function studio({ projectDir = process.cwd() } = {}) {
   let last = null
-  /** @type {{ command: string, at: number }[]} */
+  /** @type {{ command: string, args: Record<string, unknown>, at: number }[]} */
   let queue = []
 
   return {
@@ -78,7 +83,7 @@ export function studio({ projectDir = process.cwd() } = {}) {
         if (req.method === 'GET') {
           const fresh = queue
             .filter((c) => Date.now() - c.at < COMMAND_TTL_MS)
-            .map(({ command, bar }) => (bar === undefined ? { command } : { command, bar }))
+            .map(({ command, args }) => ({ command, ...args }))
           queue = []
           res.setHeader('content-type', 'application/json')
           return res.end(JSON.stringify(fresh))
@@ -90,24 +95,25 @@ export function studio({ projectDir = process.cwd() } = {}) {
         let body = ''
         req.on('data', (chunk) => (body += chunk))
         req.on('end', () => {
-          let command, bar
+          let sent
           try {
-            ;({ command, bar } = JSON.parse(body))
+            sent = JSON.parse(body)
           } catch {
             res.statusCode = 400
             return res.end('expected JSON\n')
           }
-          if (!COMMANDS.has(command)) {
+          const command = sent?.command
+          if (typeof command !== 'string' || !Object.hasOwn(COMMANDS, command)) {
             res.statusCode = 400
-            return res.end(`command: one of ${[...COMMANDS].join(', ')}\n`)
+            return res.end(`command: one of ${Object.keys(COMMANDS).join(', ')}\n`)
           }
-          if (command === 'seek' && !(Number.isFinite(bar) && bar >= 0 && bar <= MAX_BAR)) {
+          const takes = COMMANDS[/** @type {keyof typeof COMMANDS} */ (command)]
+          if (takes && !takes.ok(sent[takes.field])) {
             res.statusCode = 400
-            return res.end(`seek: a bar, 0 to ${MAX_BAR}\n`)
+            return res.end(`${command}: ${takes.field} must be ${takes.hint}\n`)
           }
-          queue = [...queue, command === 'seek' ? { command, bar, at: Date.now() } : { command, at: Date.now() }].slice(
-            -QUEUE_MAX,
-          )
+          const args = takes ? { [takes.field]: sent[takes.field] } : {}
+          queue = [...queue, { command, args, at: Date.now() }].slice(-QUEUE_MAX)
           res.statusCode = 204
           res.end()
         })

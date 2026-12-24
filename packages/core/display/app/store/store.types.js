@@ -9,7 +9,8 @@
  * @property {string} track
  * @property {number | null} bpm
  * @property {number | null} bars
- * @property {{ from: number, to: number } | null} [loop]
+ * @property {{ from: number, to: number } | null} [loop] the bars playing round and round, if any
+ * @property {boolean} [loopable] the loop button has something to turn on (--from/--to, or the track's BARS)
  * @property {string | null} [muted] the part only the keys play
  * @property {boolean} playing
  * @property {{ cycle: number, at: number, cps: number } | null} anchor which cycle sounds at which unix time
@@ -26,6 +27,8 @@
  * @property {string[]} parts the track's parts, by name
  * @property {Record<string, string>} partErrors a part whose pattern throws when queried, by name
  * @property {'waiting' | 'stopped' | 'playing'} state
+ * @property {boolean} looping the engine is looping
+ * @property {boolean} loopable there is a loop to turn on
  * @property {{ text: string, kind: 'ok' | 'error' }} message
  *
  * What a view reads once per frame.

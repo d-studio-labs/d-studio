@@ -27,6 +27,7 @@ const item = style({
   selectors: {
     '&:hover:not(:disabled)': { color: 'var(--ink)' },
     '&:disabled': { opacity: 0.35, cursor: 'default' },
+    '&:focus-visible': { outline: '1px solid var(--accent)', outlineOffset: 1 },
     // after the hover rule at the same weight, so a chosen item stays orange under the pointer
     '&:not(:disabled)[aria-selected="true"], &:not(:disabled)[aria-pressed="true"]': {
       color: 'var(--accent)',

@@ -1,13 +1,15 @@
 import { useEffect, useRef } from 'react'
 import { store, useStore } from '../../store'
 import pill from '../pill/pill.styles.js'
+import { LoopButton } from './loop-button.js'
 import { RewindButton } from './rewind-button.js'
 import { TransportButton } from './transport-button.js'
 import styles from './header.styles.js'
 
 /**
  * The bar across the top, the same for both views: the song, the transport (play in the exact middle,
- * rewind on its left) with the song time to its left and the position to its right, the tempo and the key, and the master's
+ * rewind on its left, loop on its right) with the song time to its left and the position to its right, the
+ * tempo and the key, and the master's
  * peak and loudness while SuperDirt is sending them. These change several times a second, so they
  * are written straight into the page.
  *
@@ -51,6 +53,7 @@ export function Header() {
         <span className={styles.time} ref={time} />
         <RewindButton />
         <TransportButton />
+        <LoopButton />
         <span className={styles.position} ref={position} />
       </div>
       <div className={styles.tempo}>
