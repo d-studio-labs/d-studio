@@ -6,14 +6,16 @@
 // markers and the playhead are DOM (timeline-overlay.js), placed with the same constants.
 import { createLevels } from '../../../../../engine/levels.js'
 import { mmss } from '../../../../../engine/time.js'
-import { createLoop, createQuads, createSurface, cssColor, parseColor } from '../../../webgl'
+import { createLoop, createQuads, createSurface, cssColor, mix, parseColor, toCss } from '../../../webgl'
 import { createLabels } from './labels.js'
 import {
   AHEAD,
   BAR_STEPS,
+  BODY_TINT,
   BOTTOM,
   CLIPS,
   DENSE,
+  EDGE,
   MARGIN,
   DRAG_PX,
   MARKER_GRAB,
@@ -23,6 +25,8 @@ import {
   MIN_ROW,
   METER_TAIL,
   MIN_SPAN,
+  MUTED,
+  NOTE_LIFT,
   NAME_W,
   SEC_STEPS,
   STEP_MS,
@@ -59,8 +63,8 @@ import { timelineView } from './timeline-view.js'
 
 /** @typedef {{ id: number, track: string | null, lanes: TimelineFrame['lanes'], bars: number, scan: ReturnType<typeof createScan> }} Job */
 
-const INK_LINE = /** @type {[number, number, number]} */ ([0, 0, 0]) // the bar lines over a clip
-const NOTATION = /** @type {[number, number, number]} */ ([10 / 255, 8 / 255, 30 / 255]) // dark on the clip
+const WHITE = /** @type {[number, number, number]} */ ([1, 1, 1])
+const LINE_OVER = WHITE // the bar lines over a clip, faint: a clip's body is dark
 const clamp = (/** @type {number} */ v, /** @type {number} */ lo, /** @type {number} */ hi) =>
   Math.max(lo, Math.min(hi, v))
 // the first of these that leaves labels `gap` px apart
@@ -85,7 +89,17 @@ export function createTimeline(canvas, getState, els) {
   const bg = cssColor('--bg')
   const grid = cssColor('--grid')
   const line = cssColor('--line')
-  const clips = CLIPS.map(parseColor)
+  // what a part is drawn with, whole and muted: the outline, the dark body, and the notes and name
+  const tones = CLIPS.map(parseColor).map((edge) => {
+    const note = mix(edge, WHITE, NOTE_LIFT)
+    const part = (/** @type {number} */ share) => ({
+      edge: mix(bg, edge, share),
+      body: mix(bg, mix(bg, edge, BODY_TINT), share),
+      note: mix(bg, note, share),
+      title: toCss(mix(bg, note, share)),
+    })
+    return { on: part(1), muted: part(MUTED) }
+  })
   surface.setBackground(bg)
 
   const barLabels = createLabels(els.bars)
@@ -473,8 +487,7 @@ export function createTimeline(canvas, getState, els) {
       quads.rect(left, TOP + top + rowH - 1, W - left, 1, line)
       if (row.error || !row.ready) return
 
-      const color = clips[i % clips.length]
-      const fade = row.name === s.muted ? 0.4 : 1
+      const tone = tones[i % tones.length][row.name === s.muted ? 'muted' : 'on']
       const clipTop = TOP + top + 4
       const clipH = rowH - 9
       const inTop = clipTop + TITLE + 3
@@ -486,11 +499,22 @@ export function createTimeline(canvas, getState, els) {
         const x1 = Math.min(right, x(end))
         if (x1 <= x0) continue
         const cw = Math.max(2, x1 - x0 - 1)
-        quads.rect(x0 + 0.5, clipTop, cw, clipH, color, fade, 4, 1)
-        if (cw > 56) titles.push({ text: row.name, x: x0 + 6, y: top + 4 + 2, width: cw - 12 })
+        // the outline, and the body inside it (a clip too narrow for both is all outline)
+        quads.rect(x0 + 0.5, clipTop, cw, clipH, tone.edge, 1, 4)
+        if (cw > 2 * EDGE + 1)
+          quads.rect(x0 + 0.5 + EDGE, clipTop + EDGE, cw - 2 * EDGE, clipH - 2 * EDGE, tone.body, 1, 4 - EDGE)
+        // the bar lines, only inside the clip: a bar at the label step, and each bar when they are far enough apart
+        for (let b = Math.floor(begin) + 1; b < end && b <= last; b++) {
+          if (b < from) continue
+          const labelled = b % barStep === 0
+          if (labelled || (perBar >= MINOR_BAR && barStep > 1)) {
+            quads.rect(x(b), clipTop + EDGE, 1, clipH - 2 * EDGE, LINE_OVER, labelled ? 0.09 : 0.04)
+          }
+        }
+        if (cw > 56) titles.push({ text: row.name, x: x0 + 6, y: top + 4 + 2, width: cw - 12, color: tone.title })
       }
 
-      // the notation, dark on the clip
+      // the notation, in the part's own light colour on the dark body
       if (perBar < DENSE) {
         for (let b = first; b < last && b < row.hi.length; b++) {
           if (Number.isNaN(row.hi[b])) continue
@@ -499,7 +523,7 @@ export function createTimeline(canvas, getState, els) {
           if (x1 <= x0) continue
           const y1 = inTop + (1 - row.hi[b]) * (inH - 2)
           const y2 = inTop + (1 - row.lo[b]) * (inH - 2)
-          quads.rect(x0, y1, x1 - x0, Math.max(2, y2 - y1 + 2), NOTATION, 0.55 * fade)
+          quads.rect(x0, y1, x1 - x0, Math.max(2, y2 - y1 + 2), tone.note, 0.6)
         }
       } else {
         const h = row.pitched ? 3 : clamp(inH / Math.max(1, row.cats.length) - 1, 1.5, 5)
@@ -509,16 +533,10 @@ export function createTimeline(canvas, getState, els) {
           const x1 = Math.min(right, x(Math.min(n.end, bars)))
           if (x1 <= x0) continue
           const y = inTop + (1 - rise(row, n.key)) * (inH - h)
-          quads.rect(x0, y, Math.max(1, x1 - x0 - 0.5), h, NOTATION, 0.55 * fade)
+          quads.rect(x0, y, Math.max(1, x1 - x0 - 0.5), h, tone.note, 0.95)
         }
       }
     })
-
-    // the bar lines again, over the clips: a bar at the label step, and each bar when they are far enough apart
-    for (let b = firstStep; b <= last; b += barStep) quads.rect(x(b), TOP, 1, area, INK_LINE, 0.28)
-    if (perBar >= MINOR_BAR && barStep > 1) {
-      for (let b = Math.ceil(from); b <= last; b++) if (b % barStep) quads.rect(x(b), TOP, 1, area, INK_LINE, 0.1)
-    }
 
     // looped play: what is outside the loop is dimmed
     // while a drag is on, its bars show as the loop would
