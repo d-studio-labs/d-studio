@@ -43,6 +43,7 @@ let snapshot = {
   looping: false,
   loopable: false,
   message: { text: '', kind: 'ok' },
+  branch: null,
 }
 const listeners = new Set()
 
@@ -55,6 +56,13 @@ function set(patch) {
 
 /** @param {string} text @param {'ok' | 'error'} [kind] */
 const say = (text, kind = 'ok') => set({ message: { text, kind } })
+
+/** @param {Snapshot['branch']} next the dev server's word on the project's git branch */
+function hearBranch(next) {
+  const was = snapshot.branch
+  if (was?.name === next?.name && was?.detached === next?.detached) return
+  set({ branch: next })
+}
 
 // the header's time and position, and the master meter's pill, which change several times a second;
 // `position` is bar.beat.16th, and the meter's fields are the strings (and flags) engine/meter.js says to show
@@ -160,9 +168,14 @@ fetch('/__engine')
   .then((r) => r.json())
   .then(hear)
   .catch(() => {})
+fetch('/__branch')
+  .then((r) => r.json())
+  .then(hearBranch)
+  .catch(() => {})
 
 if (import.meta.hot) {
   import.meta.hot.on('studio:engine', hear)
+  import.meta.hot.on('studio:branch', hearBranch)
   import.meta.hot.on('studio:field', (v) => (field = { at: performance.now(), v }))
   import.meta.hot.on('studio:meter', (v) => meter.push(v[0], v[1], v[2], performance.now()))
   // syntax errors: keep the view, show the error instead of an overlay

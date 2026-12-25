@@ -298,6 +298,10 @@ compare with a reference, not for mastering; and the peak is a sample peak, not 
 to 0 dBFS, and the pill turns light while the limiter (ceiling −1 dB) is reducing the signal. Nothing is shown
 while `dirt` is not sending, and on a window narrower than 1150 px, where it would not fit beside the position.
 
+**Git branch.** The footer shows the git branch of the project you run `d-studio display` from, right after the tabs (the
+short commit, when HEAD is detached), and follows a checkout within a couple of seconds. It shows nothing when the
+project is not in a git repository, or `git` is not installed.
+
 ### The spatial view
 
 The **spatial** tab (key `2`, or `#spatial`) shows the sound field

@@ -13,6 +13,7 @@ globalStyle(':root', {
     '--ink-dim': '#7d7a70',
     '--accent': '#f1efe9',
     '--error': '#ff6b5a',
+    '--git': '#a6d171',
     '--sans': '"Helvetica Neue", Helvetica, Arial, sans-serif',
     '--mono': 'ui-monospace, SFMono-Regular, Menlo, monospace',
     '--lanes': '#c98a45, #4fc3c9, #8fa66a, #b97fbf, #d6c27a, #6f8fd6, #9aa6a6',

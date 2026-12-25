@@ -2,15 +2,16 @@
  * Line icons for the buttons in a pill, drawn in the text colour so a button's hover and disabled
  * states colour them too.
  *
- * @param {{ children: import('react').ReactNode }} props
+ * @param {{ children: import('react').ReactNode, size?: number }} props
  * @returns {import('react').ReactElement}
  */
-function Icon({ children }) {
+function Icon({ children, size = 18 }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      width="18"
-      height="18"
+      width={size}
+      height={size}
+      style={{ flex: 'none' }}
       fill="none"
       stroke="currentColor"
       strokeWidth="1.8"
@@ -22,6 +23,16 @@ function Icon({ children }) {
     </svg>
   )
 }
+
+/** @returns {import('react').ReactElement} a branch: a line from the trunk to a node, and a fork off it to a second */
+export const BranchIcon = () => (
+  <Icon size={14}>
+    <circle cx="6" cy="5" r="2.2" />
+    <circle cx="6" cy="19" r="2.2" />
+    <circle cx="18" cy="8" r="2.2" />
+    <path d="M6 7.2v9.6M18 10.2c0 4.5-4 5.2-9.5 7" />
+  </Icon>
+)
 
 /** @returns {import('react').ReactElement} a magnifier with a minus */
 export const ZoomOutIcon = () => (
