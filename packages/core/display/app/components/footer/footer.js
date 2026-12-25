@@ -6,8 +6,9 @@ import styles from './footer.styles.js'
 const STATE = { waiting: '○ waiting for npm run play', stopped: '■ stopped', playing: '● playing' }
 
 /**
- * Tabs, whether the engine is playing, the last message, and the timeline's zoom and follow. The song,
- * the time, the position, the tempo and the key are the header's, so they are not repeated here.
+ * Tabs, then whether the engine is playing and the last message (together, at the left), and the
+ * timeline's zoom and follow at the right. The song, the time, the position, the tempo and the key are
+ * the header's, so they are not repeated here.
  *
  * @returns {import('react').ReactElement}
  */
@@ -17,12 +18,14 @@ export function Footer() {
   return (
     <footer className={styles.root}>
       <Tabs />
-      <span className={styles.state} data-on={state === 'playing' ? '1' : '0'}>
-        {STATE[state]}
-      </span>
-      <span className={styles.message} data-kind={message.kind}>
-        {message.text}
-      </span>
+      <div className={styles.status}>
+        <span className={styles.state} data-on={state === 'playing' ? '1' : '0'}>
+          {STATE[state]}
+        </span>
+        <span className={styles.message} data-kind={message.kind}>
+          {message.text}
+        </span>
+      </div>
       <TimelineTools />
     </footer>
   )
