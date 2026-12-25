@@ -12,17 +12,9 @@ const root = style({
   color: 'var(--ink-dim)',
 })
 
-// the state and the message read as one: they sit together after the tabs, and take the room before the tools,
-// so the tools stay at the right edge whatever the message says
-const status = style({ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 })
-
-const state = style({
-  flex: 'none',
-  whiteSpace: 'nowrap',
-  selectors: { '&[data-on="1"]': { color: 'var(--accent)' } },
-})
-
+// the status takes the room between the tabs and the tools, so the tools stay at the right edge whatever it says
 const message = style({
+  flex: 1,
   minWidth: 0,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -32,4 +24,4 @@ const message = style({
 
 const tools = style({ display: 'flex', alignItems: 'center', gap: 8, flex: 'none' })
 
-export default { root, status, state, message, tools }
+export default { root, message, tools }

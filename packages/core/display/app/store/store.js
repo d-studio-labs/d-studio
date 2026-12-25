@@ -140,7 +140,7 @@ function apply(mod, source) {
     set({
       key: meta.key,
       parts: next.map(([name]) => name),
-      message: { text: source === 'hmr' ? `updated ${clock()}` : 'track loaded', kind: 'ok' },
+      message: { text: source === 'hmr' ? `updated ${clock()}` : '', kind: 'ok' },
     })
   } catch (err) {
     say(`${/** @type {Error} */ (err).message} — showing the last good version`, 'error')
