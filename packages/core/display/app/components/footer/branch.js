@@ -1,5 +1,4 @@
 import { useStore } from '../../store'
-import { BranchIcon } from '../pill/icons.js'
 import styles from './footer.styles.js'
 
 /**
@@ -16,7 +15,7 @@ export function Branch() {
       className={styles.branch}
       title={branch.detached ? `detached HEAD at ${branch.name}` : `git branch ${branch.name}`}
     >
-      <BranchIcon />
+      <span aria-hidden="true">⎇</span>
       <span className={styles.branchName}>{branch.name}</span>
     </span>
   )
