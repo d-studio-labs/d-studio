@@ -1,5 +1,5 @@
 import { globalStyle, style } from '@vanilla-extract/css'
-import { BOTTOM, FOOT, NAME_W, RULER, TOOLS, TOP } from './timeline.constants.js'
+import { BOTTOM, FOOT, NAME_W, RULER, TOP } from './timeline.constants.js'
 
 // the text and the bands over the timeline canvas, in the same grid cell; it takes no clicks. The
 // bands are opaque, so rows scrolled under the ruler or the foot do not show.
@@ -37,7 +37,7 @@ globalStyle(`${ruler} > span::after`, {
   background: 'var(--ink-dim)',
 })
 
-const foot = style({ ...band, ...mono, bottom: TOOLS, height: FOOT, background: 'var(--panel)', overflow: 'hidden' })
+const foot = style({ ...band, ...mono, bottom: 0, height: FOOT, background: 'var(--panel)', overflow: 'hidden' })
 globalStyle(`${foot} > span`, {
   position: 'absolute',
   left: 0,
@@ -158,22 +158,7 @@ const playhead = style({
   },
 })
 
-// the zoom and follow buttons, along the bottom; these take clicks
-const tools = style({
-  ...band,
-  bottom: 0,
-  height: TOOLS,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'flex-end',
-  gap: 8,
-  padding: '0 14px',
-  background: 'var(--panel)',
-  borderTop: '1px solid var(--line)',
-  pointerEvents: 'auto',
-})
 export default {
-  tools,
   root,
   ruler,
   foot,
