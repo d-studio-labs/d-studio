@@ -493,12 +493,15 @@ export function createTimeline(canvas, getState, els) {
       const inTop = clipTop + TITLE + 3
       const inH = clipH - TITLE - 8
 
-      for (const [begin, end] of row.clips) {
+      /** @type {([number, number] | null)[]} each clip's inside, where its notes may go: within the outline, a pixel clear of it */
+      const inner = []
+      for (const [k, [begin, end]] of row.clips.entries()) {
         // what shows of the clip, cut to the tracks
         const x0 = Math.max(left, x(begin))
         const x1 = Math.min(right, x(end))
         if (x1 <= x0) continue
         const cw = Math.max(2, x1 - x0 - 1)
+        inner[k] = [x0 + 0.5 + EDGE + 1, x0 + 0.5 + cw - EDGE - 1]
         // the outline, and the body inside it (a clip too narrow for both is all outline)
         quads.rect(x0 + 0.5, clipTop, cw, clipH, tone.edge, 1, 4)
         if (cw > 2 * EDGE + 1)
@@ -514,12 +517,16 @@ export function createTimeline(canvas, getState, els) {
         if (cw > 56) titles.push({ text: row.name, x: x0 + 6, y: top + 4 + 2, width: cw - 12, color: tone.title })
       }
 
-      // the notation, in the part's own light colour on the dark body
+      // the notation, in the part's own light colour on the dark body, never over the outline
+      const within = (/** @type {number} */ b0, /** @type {number} */ b1) =>
+        inner[row.clips.findIndex(([begin, end]) => b0 < end && b1 > begin)] ?? null
       if (perBar < DENSE) {
         for (let b = first; b < last && b < row.hi.length; b++) {
           if (Number.isNaN(row.hi[b])) continue
-          const x0 = Math.max(left, x(b))
-          const x1 = Math.min(right, x(b) + Math.ceil(perBar))
+          const room = within(b, b + 1)
+          if (!room) continue
+          const x0 = Math.max(room[0], x(b))
+          const x1 = Math.min(room[1], x(b) + Math.ceil(perBar))
           if (x1 <= x0) continue
           const y1 = inTop + (1 - row.hi[b]) * (inH - 2)
           const y2 = inTop + (1 - row.lo[b]) * (inH - 2)
@@ -529,8 +536,10 @@ export function createTimeline(canvas, getState, els) {
         const h = row.pitched ? 3 : clamp(inH / Math.max(1, row.cats.length) - 1, 1.5, 5)
         for (const n of row.notes) {
           if (n.end < from || n.begin > last) continue
-          const x0 = Math.max(left, x(n.begin))
-          const x1 = Math.min(right, x(Math.min(n.end, bars)))
+          const room = within(n.begin, n.end)
+          if (!room) continue
+          const x0 = Math.max(room[0], x(n.begin))
+          const x1 = Math.min(room[1], x(Math.min(n.end, bars)))
           if (x1 <= x0) continue
           const y = inTop + (1 - rise(row, n.key)) * (inH - h)
           quads.rect(x0, y, Math.max(1, x1 - x0 - 0.5), h, tone.note, 0.95)
