@@ -245,7 +245,7 @@ position as `bar.beat.16th`, the BPM, 4/4 and the track's `KEY`. With more parts
 the rows scroll with the mouse wheel. A track with no `BARS` shows the playhead and 32 bars past it.
 
 **Zoom and follow.** Ctrl/cmd + wheel (or a trackpad pinch) zooms round the pointer, down to 4 bars across; the
-zoom-in and zoom-out buttons (magnifiers) and the `+` and `-` keys zoom round the playhead, and `0` (or the fit button, `><`) shows the whole song again. Shift + wheel
+zoom-in and zoom-out buttons (magnifiers) and the `+` and `-` keys zoom round the playhead, and `0` (or the fit button, `><`) shows the whole song again. The buttons and `follow` are at the right of the footer, and are off while the spatial tab is shown. Shift + wheel
 (or a sideways swipe) moves along the song. `f` (or `follow`) keeps the playhead in view: when it reaches the right
 edge the view jumps to put it near the left, and it also follows a loop back to its start. Moving by hand turns
 follow off. A new track starts from the whole song.
@@ -297,6 +297,10 @@ estimate the `dirt` console prints (`master peak … ≈ … LUFS`): K-weighted 
 compare with a reference, not for mastering; and the peak is a sample peak, not a true peak. Hover for the headroom
 to 0 dBFS, and the pill turns light while the limiter (ceiling −1 dB) is reducing the signal. Nothing is shown
 while `dirt` is not sending, and on a window narrower than 1150 px, where it would not fit beside the position.
+
+**Git branch.** The footer shows the git branch of the project you run `d-studio display` from, right after the tabs (the
+short commit, when HEAD is detached), and follows a checkout within a couple of seconds. It shows nothing when the
+project is not in a git repository, or `git` is not installed.
 
 ### The spatial view
 

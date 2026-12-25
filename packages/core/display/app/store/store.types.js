@@ -33,6 +33,7 @@
  * @property {boolean} looping the engine is looping
  * @property {boolean} loopable there is a loop to turn on
  * @property {{ text: string, kind: 'ok' | 'error' }} message
+ * @property {{ name: string, detached: boolean } | null} branch the project's git branch (the commit, when detached); null: not in a repository
  *
  * What a view reads once per frame.
  * @typedef {object} Frame

@@ -1,10 +1,12 @@
 // ── Dev-server side of the display: relays `npm run play`'s clock to the page
 // (POST /__engine from headless.mjs, GET for a page that opens mid-song), the page's transport commands to
-// `play` (POST /__control from the page, GET from headless.mjs), and hot-swaps every index.js
+// `play` (POST /__control from the page, GET from headless.mjs), tells the page which git branch the project is on
+// (GET /__branch, then a `studio:branch` message when it changes), and hot-swaps every index.js
 
 import { readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import dgram from 'node:dgram'
+import { readBranch, sameBranch } from './branch.mjs'
 import { decode } from './osc.mjs'
 
 const TRACK_ENTRY = /\/tracks\/([^/]+)\/index\.js$/
@@ -83,6 +85,29 @@ export function studio({ projectDir = process.cwd() } = {}) {
       })
       sock.bind(port, '127.0.0.1')
       server.httpServer?.on('close', () => sock.close())
+
+      // the project's git branch, for the footer: a page GETs it when it opens, and is told when it changes. A checkout
+      // is not a file change Vite sees, so it is looked at every 2 s, and only while a page is open.
+      /** @type {import('./branch.mjs').Branch | null} */
+      let branch = null
+      const refreshBranch = async () => {
+        const next = await readBranch(projectDir)
+        if (sameBranch(next, branch)) return
+        branch = next
+        server.ws.send({ type: 'custom', event: 'studio:branch', data: next })
+      }
+      const branchTimer = setInterval(() => server.ws.clients.size && refreshBranch(), 2000)
+      branchTimer.unref()
+      server.httpServer?.on('close', () => clearInterval(branchTimer))
+      server.middlewares.use('/__branch', async (req, res) => {
+        if (req.method !== 'GET') {
+          res.statusCode = 405
+          return res.end()
+        }
+        await refreshBranch()
+        res.setHeader('content-type', 'application/json')
+        res.end(JSON.stringify(branch))
+      })
 
       // The transport: the page POSTs a command, `play` GETs what is waiting (every 150 ms). Both carry a custom
       // header, which a browser only sends cross-origin after a preflight this server does not approve, and a

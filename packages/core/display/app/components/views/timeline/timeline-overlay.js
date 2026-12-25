@@ -1,13 +1,12 @@
 import { useStore } from '../../../store'
 import { CLIPS } from './timeline.constants.js'
-import { TimelineTools } from './timeline-tools.js'
 import styles from './timeline.styles.js'
 
 /** @typedef {import('./timeline.js').TimelineEls} TimelineEls */
 
 /**
- * The text over the timeline canvas, in the same grid cell: the track headers, the two rulers and
- * the zoom buttons. The view (timeline.js) fills the rulers, the clip names, the loop markers and
+ * The text over the timeline canvas, in the same grid cell: the track headers and the two rulers. The
+ * view (timeline.js) fills the rulers, the clip names, the loop markers and
  * the playhead, and sets the rows' height and scroll.
  *
  * @param {{ els: { current: Partial<Record<keyof TimelineEls, HTMLElement | null>> }, hidden: boolean }} props
@@ -48,7 +47,6 @@ export function TimelineOverlay({ els, hidden }) {
       <i className={styles.loopFrom} hidden ref={ref('loopFrom')} />
       <i className={styles.loopTo} hidden ref={ref('loopTo')} />
       <div className={styles.foot} ref={ref('time')} />
-      <TimelineTools />
       <i className={styles.playhead} hidden ref={ref('playhead')} />
     </div>
   )
