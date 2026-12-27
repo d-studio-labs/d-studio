@@ -1,2 +1,3 @@
-import { register } from 'node:module'
-register('./resolve-hook.mjs', import.meta.url)
+import { registerHooks } from 'node:module'
+import { resolve } from './resolve-hook.mjs'
+registerHooks({ resolve })

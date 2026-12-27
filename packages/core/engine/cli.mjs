@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // ── d-studio <command>: registers the resolve hook, then runs the command ──
 // A project's own node doesn't need --import; this does it before importing.
-import { register } from 'node:module'
+import { registerHooks } from 'node:module'
 import { spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { resolve } from './resolve-hook.mjs'
 
 const commands = {
   check: './check.mjs',
@@ -53,7 +54,7 @@ if (command === 'dirt') {
     )
     process.exit(1)
   }
-  register('./resolve-hook.mjs', import.meta.url)
+  registerHooks({ resolve })
   // drop "<command>" so the target module's argv.slice(2) sees only its own args
   process.argv.splice(2, 1)
   await import(target)

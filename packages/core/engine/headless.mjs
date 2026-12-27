@@ -19,8 +19,15 @@ import { KNOBS, controller } from '../lib/midi.js'
 import { mmss, songBar, songTime } from './time.js'
 import { loadTrack } from './track.mjs'
 import { PROJECT } from './project.mjs'
+import { liveLine, fit, dim, red, yellow, green, bold, interactive } from './tui.mjs'
 
 miniAllStrings()
+
+// the scheduler's own start/stop notices: the live line shows the state
+if (interactive) {
+  const log = console.log
+  console.log = (...args) => (/^%c\[cyclist\] (start|stop)$/.test(args[0]) ? undefined : log(...args))
+}
 
 const LATENCY = Number(process.env.DIRT_LATENCY ?? 0.4)
 const ROOT = new URL('../', import.meta.url)
@@ -134,8 +141,14 @@ async function load() {
 
 // ── Per-cycle stats: how early each bundle left (ms); negative = it arrived late ──
 let stats = { cycle: 0, cps: 0.5, events: 0, minHeadroom: Infinity }
+// the last finished cycle, for the status line; `cycleLog`: print every cycle (key v), not only the late ones
+let lastCycle = null
+let cycleLog = false
+let live = null
 const report = () => {
   if (!stats.events) return
+  lastCycle = { events: stats.events, headroom: stats.minHeadroom }
+  if (live && !cycleLog && stats.minHeadroom >= 0) return
   const flag = stats.minHeadroom < 0 ? '  ← LATE' : ''
   // in a loop, the bar of the song that's playing, not the scheduler's count
   const cycle = loop ? loop.from + (stats.cycle % (loop.to - loop.from)) : stats.cycle
@@ -583,12 +596,75 @@ try {
   const keys = pages.length ? ` · keys by page: ${pages.join(' · ')}` : track.keys ? ' · keys: midi()' : ''
   const muted = track.muted ? ` · ${track.muted}: the keys only` : ''
   const waiting = flags.paused ? ' · paused: press play in the display' : ''
-  console.log(
-    `${flags.paused ? '⏸' : '▶'} ${trackName} · ${track.bpm} BPM${length}${looping} · ${LATENCY * 1000} ms latency · lanes: ${track.lanes.join(' ')}${keys}${muted}${waiting}`,
-  )
+  if (interactive) {
+    // a header; the live line below it carries the position
+    const row = (label, text) => console.log(`  ${dim(label.padEnd(6))} ${text}`)
+    console.log(`${bold('d-studio play')} ${trackName}`)
+    row('tempo', `${track.bpm} BPM${length}${looping} · ${LATENCY * 1000} ms latency`)
+    row('lanes', track.lanes.join(' '))
+    if (keys) row('keys', keys.replace(/^ · (keys( by page)?: )?/, ''))
+    if (muted) row('muted', muted.replace(/^ · /, ''))
+    if (waiting) row('', yellow(waiting.replace(/^ · /, '')))
+  } else {
+    console.log(
+      `${flags.paused ? '⏸' : '▶'} ${trackName} · ${track.bpm} BPM${length}${looping} · ${LATENCY * 1000} ms latency · lanes: ${track.lanes.join(' ')}${keys}${muted}${waiting}`,
+    )
+  }
+  live = startLive()
 } catch (err) {
   console.error(`✗ ${trackName}: ${err.message}`)
   process.exit(1)
+}
+
+// ── Live line: where the song is, and the keys that drive the same transport as the display's buttons ──
+function startLive() {
+  const line = () => {
+    const playing = scheduler.started
+    // the scheduler runs LATENCY ahead of what you hear; before the first tick that is below 0
+    const at = songBar(Math.max(0, heard()), loop)
+    const bars = display.bars
+    const lateNow = lastCycle && lastCycle.headroom < 0
+    return fit([
+      playing ? `${green('▶')} ${bold(trackName)}` : `${yellow('⏸')} ${bold(trackName)}`,
+      // past BARS the song has looped on: songTime shows the pass, the bar counts again from 0
+      `bar ${Math.floor(bars ? at % bars : at)}${bars ? ` / ${bars}` : ''}`,
+      songTime(at, scheduler.cps, bars ?? undefined),
+      dim(`${Math.round(scheduler.cps * 240)} BPM`),
+      ...(loop ? [`⟲ ${loop.from}–${loop.to}`] : []),
+      ...(lastCycle ? [(lateNow ? red : dim)(`${lastCycle.events} ev · ≥${Math.round(lastCycle.headroom)} ms`)] : []),
+      dim(`[space] ${playing ? 'pause' : 'play'} [←→] bar [l] loop [v] cycles [q] quit`),
+    ])
+  }
+  // one transport command at a time: a key held down must not interleave pauses and resumes
+  let queue = Promise.resolve()
+  const run = (fn) => {
+    queue = queue.then(fn).catch((err) => console.error(`✗ ${clock()} ${err.message}`))
+  }
+  const bar = () => Math.floor(songBar(Math.max(0, heard()), loop))
+  // what you hear lags the seek by LATENCY: presses in quick succession step from the bar the last one chose
+  let chosen = null
+  let chosenTimer
+  const step = (by) => {
+    const to = (chosen ?? bar()) + by
+    chosen = to
+    clearTimeout(chosenTimer)
+    chosenTimer = setTimeout(() => (chosen = null), 1000)
+    run(() => seek(to))
+  }
+  const handlers = {
+    space: () => run(() => (scheduler.started ? pause() : resume())),
+    left: () => step(-1),
+    right: () => step(1),
+    0: () => run(() => seek(loop?.from ?? 0)),
+    l: () => run(() => setLoop(!loop)),
+    v: () => {
+      cycleLog = !cycleLog
+      console.log(dim(cycleLog ? '── every cycle on (v to hide) ──' : '── only late cycles ──'))
+    },
+    q: () => process.emit('SIGINT'),
+    '\x03': () => process.emit('SIGINT'),
+  }
+  return liveLine(line, (key) => handlers[key]?.())
 }
 
 // ── Hot reload: any save in tracks/ or lib/ ──
@@ -646,6 +722,8 @@ const ask = async () => {
 const commands = setInterval(ask, 150)
 
 process.on('SIGINT', async () => {
+  live?.stop()
+  live = null
   // nothing left ringing for hold seconds after the engine is gone
   ;[...down.values(), ...pedal.held].forEach(noteOff)
   closeMidi()

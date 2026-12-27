@@ -8,6 +8,7 @@
 // DIRT_VERBOSE=1 starts with sclang's output passed through untouched (key l toggles).
 import { spawn } from 'node:child_process'
 import { createWriteStream, mkdirSync } from 'node:fs'
+import { interactive as tty, dim, green, yellow, red, bold, fit, CLEAR_LINE } from './tui.mjs'
 
 const STAGES = [
   ['classlib', 'class library'],
@@ -20,16 +21,7 @@ const MODULE_LINE = /^(MASTER|SPACE|SPRING|DRIVE|KEYS|RECORD):/
 const FRAMES = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
 const BARS = ' ▁▂▃▄▅▆▇█'
 
-const tty = process.stdout.isTTY && !process.env.NO_COLOR && process.env.CI == null
-const paint = (code, s) => (tty ? `\x1b[${code}m${s}\x1b[0m` : s)
-const dim = (s) => paint(2, s)
-const green = (s) => paint(32, s)
-const yellow = (s) => paint(33, s)
-const red = (s) => paint(31, s)
-const bold = (s) => paint(1, s)
-
 const secs = (ms) => `${(ms / 1000).toFixed(1)}s`
-const CLEAR_LINE = '\r\x1b[2K'
 
 /** A peak in dB as a 8-cell bar (−60…0), red near clipping. */
 const meterBar = (db) => {
@@ -80,14 +72,15 @@ export function bootDirt(sclang, script) {
   // ── drawing: a block (checklist) while booting, one status line when ready ──
   const statusLine = () => {
     const keys = dim('[r]estart [l]og [q]uit')
-    if (!stats) return `${green('●')} ${bold('READY')} ${dim(info)}  ${keys}`
+    const head = `${green('●')} ${bold('READY')} ${dim(info)}`
+    if (!stats) return fit([head, keys])
     const { cpu, synths, peak, lufs } = stats
-    return [
-      `${green('●')} ${bold('READY')} ${dim(info)}`,
+    return fit([
+      head,
       `${meterBar(peak)} ${peak <= -60 ? '  −∞' : peak.toFixed(1).padStart(5)} dB ${dim(`${lufs <= -60 ? '−∞' : lufs.toFixed(1)} LUFS`)}`,
-      dim(`CPU ${Math.round(cpu)}% · ${synths} synths`),
       keys,
-    ].join(dim(' · '))
+      dim(`CPU ${Math.round(cpu)}% · ${synths} synths`),
+    ])
   }
   const render = () => {
     const lines = [bold('d-studio dirt')]
