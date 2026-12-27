@@ -50,6 +50,7 @@ if (mode == "off" or: { \FoaPanB.asClass.isNil }) {
 		FoaDecoderKernel.newCIPIC(21, server)
 	};
 	var switchDelay = \SwitchDelay.asClass;
+	var fieldSeen = 0, fieldRunning = false;
 
 	// SuperDirt's dirt_delay (core-synths-global.scd) as it is, plus the way out
 	// into the sphere. space 0 sends everything to the orbit, as before
@@ -203,6 +204,20 @@ if (mode == "off" or: { \FoaPanB.asClass.isNil }) {
 	}).add;
 	server.sync;
 	~dstudioField = Synth.before(~dstudioMaster, \dstudio_field, [base: orbBus.index]);
+	// The analyser is most of this file's idle CPU (every orbit's ten products and
+	// three band filters, at audio rate). So it is paused until a display asks: `d-studio display`'s server sends
+	// /dstudio/field/on every second while a page is open, and three seconds without it pauses the analyser again
+	~dstudioField.run(false);
+	OSCdef(\dstudioFieldOn, {
+		fieldSeen = SystemClock.seconds;
+		if (fieldRunning.not) { ~dstudioField.run(true); fieldRunning = true };
+	}, '/dstudio/field/on').permanent_(true);
+	{
+		loop {
+			1.wait;
+			if (fieldRunning and: { SystemClock.seconds - fieldSeen > 3 }) { ~dstudioField.run(false); fieldRunning = false };
+		}
+	}.fork(SystemClock);
 	~fieldAddr = NetAddr("127.0.0.1", ("DSTUDIO_FIELD_PORT".getenv ?? "57130").asInteger);
 	OSCdef(\dstudioField, { |msg| ~fieldAddr.sendMsg('/field', *msg[3..]) }, '/dstudio/field');
 

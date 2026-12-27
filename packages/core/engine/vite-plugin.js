@@ -7,7 +7,7 @@ import { readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import dgram from 'node:dgram'
 import { readBranch, sameBranch } from './branch.mjs'
-import { decode } from './osc.mjs'
+import { decode, message } from './osc.mjs'
 
 const TRACK_ENTRY = /\/tracks\/([^/]+)\/index\.js$/
 const VIRTUAL_TRACKS = 'virtual:d-studio-tracks'
@@ -84,7 +84,16 @@ export function studio({ projectDir = process.cwd() } = {}) {
         else if (address === '/meter') server.ws.send({ type: 'custom', event: 'studio:meter', data: args })
       })
       sock.bind(port, '127.0.0.1')
-      server.httpServer?.on('close', () => sock.close())
+      // SuperDirt only measures the field (it is most of its idle CPU) while told a page is open
+      const dirtPort = Number(process.env.DIRT_PORT ?? 57120)
+      const wantField = setInterval(() => {
+        if (server.ws.clients.size) sock.send(message('/dstudio/field/on'), dirtPort, '127.0.0.1')
+      }, 1000)
+      wantField.unref()
+      server.httpServer?.on('close', () => {
+        clearInterval(wantField)
+        sock.close()
+      })
 
       // the project's git branch, for the footer: a page GETs it when it opens, and is told when it changes. A checkout
       // is not a file change Vite sees, so it is looked at every 2 s, and only while a page is open.
