@@ -2,12 +2,12 @@
 
 [![CI](https://github.com/d-studio-labs/d-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/d-studio-labs/d-studio/actions/workflows/ci.yml)
 
-**Music as code: a whole song in plain JavaScript.**
+A framework for writing music as code.
 
-Patterns, arrangement, automation and 3D placement are ordinary functions and
-files. You can read them, reuse them, diff them and keep them in git, instead of
-hiding them in a project file only one app can open. SuperCollider plays the
-result, and saving a file changes the music while it plays.
+A track is a JavaScript module that exports a tempo and a set of parts. Each
+part is a pattern written in Strudel's notation. The engine schedules the parts
+and plays them through SuperCollider. Since a song is just files, it works with
+git, your editor and CI like any other code.
 
 ![The timeline: one row per part, the whole song on one screen](docs/images/timeline.png)
 
@@ -23,25 +23,23 @@ export const parts = {
 }
 ```
 
-Save a file and the timeline updates while the music keeps playing. Here the
+Saving a file replaces the running pattern without stopping the clock. Here the
 bass is cut short at bar 40, then put back:
 
 ![Saving bass.js changes the timeline live, with no restart](docs/images/hot-swap.gif)
 
-## What you get
+## Features
 
-- **Songs as source code.** A track is a folder of JavaScript. Share a motif as a
-  function, review a mix change as a diff, branch an arrangement like any repo.
-- **Live coding with a steady clock.** Edit any file a track imports, save, and
-  the running pattern is replaced. Nothing restarts.
-- **Real synthesis.** Your sounds are [SuperCollider](https://supercollider.github.io/)
-  synths and samples, through a built-in master chain (EQ, glue, tape, limiter).
-- **A song-level view.** The timeline shows every part and the whole arrangement.
-  Loop a section, scrub, zoom, watch level meters and loudness.
-- **3D sound.** Place parts around the listener (`.pan`, `.sphere`, `.azim`,
-  `.elev`) and see the mix in the spatial view.
-- **Hands on.** Play parts from a MIDI keyboard and turn knobs into live values.
-- **Export and check.** Render a track to WAV, or flag any part that is silent.
+- Tracks are plain modules: share a motif as a function, review a mix change as
+  a diff, branch an arrangement.
+- Sound comes from [SuperCollider](https://supercollider.github.io/): your own
+  synths and samples, and a master chain with EQ, glue, tape and a limiter.
+- A browser timeline shows every part and the whole arrangement, with looping,
+  scrubbing, level meters and loudness.
+- Parts can be placed around the listener (`.pan`, `.sphere`, `.azim`, `.elev`),
+  with a spatial view of the mix.
+- MIDI input: play a part from a keyboard, or map knobs to values.
+- Render a track to WAV, or check it for silent parts.
 
 ![The spatial view: where each part sits around the listener](docs/images/spatial.gif)
 
