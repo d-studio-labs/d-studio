@@ -57,14 +57,24 @@ SynthDef(\dpadsweep, { |out, sustain = 1, pan, freq = 440, speed = 1, accelerate
 // the "tock" is the filter closing fast.
 //   detune  chorus depth in semitones   chorus  level of the drifting copies
 //   voice   sub-octave square level
-SynthDef(\dchord, { |out, sustain = 1, pan, freq = 440, speed = 1, accelerate = 0, detune = 0.12, chorus = 0.7, voice = 0.4|
+//   spread  0-1 puts the two drifting copies one in each ear instead of summing them to the centre
+//           (0 = the plain mono stab, the default). The centre saw and the sub stay in the middle, and
+//           the two ears' sum is the same signal as the mono stab's, so the lows stay put
+SynthDef(\dchord, { |out, sustain = 1, pan, freq = 440, speed = 1, accelerate = 0, detune = 0.12, chorus = 0.7, voice = 0.4, spread = 0|
 	var env = EnvGen.ar(Env.linen(0.002, 0.996, 0.002, 1, -3), timeScale: sustain, doneAction: 2);
 	var f = freq * DirtFreqScale.kr(speed, accelerate, sustain);
 	var drift = SinOsc.kr([0.53, 0.71], [0, 0.5pi]) * detune;   // two slow, unrelated rates
-	var saws = Saw.ar(f) + (Mix(Saw.ar(f * drift.midiratio)) * chorus);
+	var copies = Saw.ar(f * drift.midiratio);
+	var saws = Saw.ar(f) + (Mix(copies) * chorus);
 	var sub = Pulse.ar(f / 2, 0.5) * voice;
-	var sound = ((saws * 0.5 + sub) * 0.5).tanh * 0.7;   // soft clip: a little analog push
-	Out.ar(out, DirtPan.ar(sound, ~dirt.numChannels, pan, env));
+	var mono = ((saws * 0.5 + sub) * 0.5).tanh * 0.7;   // soft clip: a little analog push
+	// each ear gets its own copy with the other's taken out: left = saws + chorus * s * (a - b), right = saws - the same
+	var wideSaws = saws + ([1, -1] * chorus * spread.clip(0, 1) * (copies[0] - copies[1]));
+	var wide = ((wideSaws * 0.5 + sub) * 0.5).tanh * 0.7;
+	Out.ar(out, Select.ar(spread > 0, [
+		DirtPan.ar(mono, ~dirt.numChannels, pan, env),
+		DirtPan.ar(wide, ~dirt.numChannels, pan, env)
+	]));
 }).add;
 
 // dsuper: binaural poly voice, after the UDO Super 6. The voice is stereo from the
