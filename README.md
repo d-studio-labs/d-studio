@@ -2,10 +2,11 @@
 
 [![CI](https://github.com/d-studio-labs/d-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/d-studio-labs/d-studio/actions/workflows/ci.yml)
 
-**Write music as code. SuperCollider makes the sound.**
+**Your song is a file. Edit it while it plays.**
 
-A track is a JavaScript file. Save it while it plays and the music changes,
-without stopping the clock.
+Write drums, bass and chords as short lines of JavaScript, press play, and keep
+changing them. Every save lands in time and the music never stops. The sound
+comes from SuperCollider, a real synthesis engine.
 
 ![The timeline: one row per part, the whole song on one screen](docs/images/timeline.png)
 
