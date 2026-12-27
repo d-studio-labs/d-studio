@@ -4,7 +4,6 @@
 import { register } from 'node:module'
 import { spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-register('./resolve-hook.mjs', import.meta.url)
 
 const commands = {
   check: './check.mjs',
@@ -41,8 +40,9 @@ if (command === 'dirt') {
   const path = fileURLToPath(new URL('startup.scd', SUPERDIRT))
   // stop a leftover sclang/scsynth from a previous run before booting a fresh one
   spawnSync('pkill', ['-f', `sclang ${path}`])
-  spawnSync('killall', ['scsynth'])
-  sclang('startup.scd')
+  spawnSync('pkill', ['-f', 'scsynth.* -u 57110'])
+  const { bootDirt } = await import('./dirt-boot.mjs')
+  bootDirt(SCLANG, path)
 } else if (command === 'dirt-install') {
   sclang('install.scd')
 } else {
@@ -53,6 +53,7 @@ if (command === 'dirt') {
     )
     process.exit(1)
   }
+  register('./resolve-hook.mjs', import.meta.url)
   // drop "<command>" so the target module's argv.slice(2) sees only its own args
   process.argv.splice(2, 1)
   await import(target)

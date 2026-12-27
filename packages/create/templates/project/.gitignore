@@ -7,4 +7,5 @@ dist
 .env*
 .claude/settings.local.json
 samples/
+.d-studio/
 exports/

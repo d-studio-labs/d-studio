@@ -5,6 +5,9 @@
 // (default: macOS system output; restart after connecting AirPods)
 // DIRT_IN_DEVICE="…" overrides the input picked for Bluetooth outputs
 (
+// stage markers for `d-studio dirt`'s checklist (engine/dirt-boot.mjs)
+var mark = { |...a| ("@@d-studio " ++ a.join(" ")).postln };
+var classlib = mark.value("classlib");
 // Audio devices from system_profiler (sclang can't ask CoreAudio which one is the default)
 var audio = {
 	var devices = List[], cur;
@@ -50,6 +53,7 @@ if (device.notNil) { s.options.outDevice = device };
 if (inDevice.notNil and: { device.notNil }) { s.options.inDevice = inDevice };
 
 s.waitForBoot {
+	mark.value("server", "%Hz · %".format(s.sampleRate.asInteger, s.options.outDevice ? "system default"));
 	~dirt = SuperDirt(2, s);
 	// @d-studio-labs/synths (the shared SynthDefs, a sibling package under the same
 	// @d-studio-labs scope — ../../synths from here, in the monorepo or a real install
@@ -57,10 +61,12 @@ s.waitForBoot {
 	// (supersaw…) only load when sc3-plugins is installed.
 	if (File.exists(here +/+ "../../synths")) { ~dirt.loadSynthDefs(here +/+ "../../synths") };
 	if (File.exists(project +/+ "synths")) { ~dirt.loadSynthDefs(project +/+ "synths") };
+	mark.value("synths");
 	~dirt.loadSoundFiles;
 	// drum machines from `npm run samples`: one folder per sound, e.g. RolandTR909_bd
 	if (File.exists(project +/+ "samples")) { ~dirt.loadSoundFiles(project +/+ "samples/*") };
 	s.sync;
+	mark.value("samples", "% banks".format(~dirt.soundLibrary.buffers.size));
 	~dirt.start(57120, 0 ! 16);        // 16 orbits (lantern-ambient uses 14)
 	(here +/+ "master.scd").load;    // master bus, meter, kick ducking
 	(here +/+ "space.scd").load;     // ambisonics (ATK): .space .sphere .azim .spin .elev
