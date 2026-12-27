@@ -2,8 +2,8 @@
 
 [![CI](https://github.com/d-studio-labs/d-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/d-studio-labs/d-studio/actions/workflows/ci.yml)
 
-D-Studio is a framework for writing music as code. A track is a JavaScript
-module that exports a tempo and a set of parts. The engine schedules the parts
+D-Studio is a digital audio workstation (DAW) where the song is code. A
+track is a JavaScript module that exports a tempo and a set of parts. The engine schedules the parts
 and sends them to [SuperCollider](https://supercollider.github.io/)'s SuperDirt,
 which makes the sound. Because a song is just files, you can keep it in git,
 review changes as diffs, and share a bass line as a function.
