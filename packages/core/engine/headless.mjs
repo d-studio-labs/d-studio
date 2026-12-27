@@ -23,12 +23,6 @@ import { liveLine, fit, dim, red, yellow, green, bold, interactive } from './tui
 
 miniAllStrings()
 
-// the scheduler's own start/stop notices: the live line shows the state
-if (interactive) {
-  const log = console.log
-  console.log = (...args) => (/^%c\[cyclist\] (start|stop)$/.test(args[0]) ? undefined : log(...args))
-}
-
 const LATENCY = Number(process.env.DIRT_LATENCY ?? 0.4)
 const ROOT = new URL('../', import.meta.url)
 const TRACKS = new URL('tracks/', PROJECT)

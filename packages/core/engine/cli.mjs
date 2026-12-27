@@ -55,6 +55,7 @@ if (command === 'dirt') {
     process.exit(1)
   }
   registerHooks({ resolve })
+  await import('./quiet.mjs')
   // drop "<command>" so the target module's argv.slice(2) sees only its own args
   process.argv.splice(2, 1)
   await import(target)
