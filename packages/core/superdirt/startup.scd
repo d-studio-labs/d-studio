@@ -53,6 +53,7 @@ if (device.notNil) { s.options.outDevice = device };
 if (inDevice.notNil and: { device.notNil }) { s.options.inDevice = inDevice };
 
 s.waitForBoot {
+	var peak = 0, meanSquare = 0;
 	mark.value("server", "%Hz · %".format(s.sampleRate.asInteger, s.options.outDevice ? "system default"));
 	~dirt = SuperDirt(2, s);
 	// @d-studio-labs/synths (the shared SynthDefs, a sibling package under the same
@@ -87,5 +88,19 @@ s.waitForBoot {
 	};
 	"SUPERDIRT READY · port % · % Hz · out: % · in: %"
 	.format(NetAddr.langPort, s.sampleRate, s.options.outDevice ? "system default", s.options.inDevice ? "same").postln;
+
+	// heartbeat for the status line of `d-studio dirt` (engine/dirt-boot.mjs):
+	// CPU %, synth nodes, master peak dB, loudness (≈ LUFS), twice a second
+	OSCdef(\dstudioStatus, { |msg|
+		peak = max(peak, msg[4]);
+		meanSquare = msg[5];
+	}, '/dstudio/meter');
+	{
+		loop {
+			0.5.wait;
+			mark.value("stats", s.avgCPU.round(0.1), s.numSynths, peak.max(1e-4).ampdb.round(0.1), (-0.691 + (10 * meanSquare.max(1e-12).log10)).round(0.1));
+			peak = 0;
+		}
+	}.fork(SystemClock);
 };
 )
