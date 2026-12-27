@@ -23,6 +23,7 @@ import { toDirt } from './dirt.mjs'
 import { loadTrack } from './track.mjs'
 import { PROJECT } from './project.mjs'
 import { loadReference, masterFile, measureLoudness, applyLoudnorm } from './mastering.mjs'
+import { liveLine, fit, dim, red, bold, interactive } from './tui.mjs'
 
 miniAllStrings()
 
@@ -99,13 +100,17 @@ const pattern = stack(...lanes.map(([, p]) => p))
   .filterHaps((h) => h.whole.begin.valueOf() < bars)
 let downbeat
 let lastBar = -1
+// while the live line is up it shows the bar; otherwise a plain counter every 8 bars
+let live = null
+// when the scheduler started (seconds on now()'s clock), once it has
+let startedAt = null
 const scheduler = new Cyclist({
   getTime: now,
   latency: LATENCY,
   onTrigger: (hap, _deadline, _duration, c, targetTime) => {
     downbeat ??= targetTime - hap.whole.begin.valueOf() / c
     const bar = Math.floor(hap.whole.begin.valueOf())
-    if (bar !== lastBar && bar % 8 === 0) {
+    if (!live && bar !== lastBar && bar % 8 === 0) {
       process.stdout.write(`\r  bar ${from + bar} / ${from + bars}`)
       lastBar = bar
     }
@@ -117,19 +122,60 @@ setTime(() => scheduler.now())
 scheduler.setCps(cps)
 scheduler.setPattern(pattern)
 
-console.log(
-  `● ${trackName} · bars ${from}–${from + bars} · ${fmt(seconds)} + ${tail} s tail · lanes: ${lanes.map(([n]) => n).join(' ')}`,
+if (interactive) {
+  const row = (label, text) => console.log(`  ${dim(label.padEnd(6))} ${text}`)
+  console.log(`${bold('d-studio export')} ${trackName}`)
+  row('bars', `${from}–${from + bars} · ${fmt(seconds)} + ${tail} s tail (real time)`)
+  row('lanes', lanes.map(([n]) => n).join(' '))
+  row('out', out.replace(fileURLToPath(PROJECT), ''))
+} else {
+  console.log(
+    `● ${trackName} · bars ${from}–${from + bars} · ${fmt(seconds)} + ${tail} s tail · lanes: ${lanes.map(([n]) => n).join(' ')}`,
+  )
+}
+
+// stop recording, drop the partial file, leave: q or Ctrl-C
+let cancelling = false
+const cancel = async () => {
+  if (cancelling) return
+  cancelling = true
+  scheduler.stop()
+  dirt.send(message('/dstudio/record/stop'))
+  await reply('/dstudio/record/stopped', 3).catch(() => {})
+  rmSync(raw, { force: true })
+  live?.stop()
+  console.error(`${red('✗')} cancelled, nothing written`)
+  process.exit(130)
+}
+process.on('SIGINT', cancel)
+live = liveLine(
+  () => {
+    const total = seconds + tail
+    const elapsed = startedAt == null ? 0 : Math.min(total, Math.max(0, now() - startedAt - LATENCY))
+    const bar = from + Math.min(bars, Math.floor(elapsed * cps))
+    return fit([
+      `${red('●')} ${bold(startedAt == null ? 'ARMED' : elapsed > seconds ? 'TAIL' : 'REC')} ${bold(trackName)}`,
+      `bar ${bar} / ${from + bars}`,
+      `${fmt(elapsed)} / ${fmt(total)}`,
+      dim(`${fmt(total - elapsed)} left`),
+      dim('[q] cancel'),
+    ])
+  },
+  (key) => (key === 'q' || key === '\x03') && cancel(),
 )
 // start so the first bar lands just after the recording does
 await new Promise((ok) => setTimeout(ok, Math.max(0, recordStart + 0.1 - LATENCY - now()) * 1000))
 const playStart = now()
+startedAt = playStart
 scheduler.start()
 await new Promise((ok) => setTimeout(ok, (LATENCY + seconds + tail) * 1000))
 scheduler.stop()
 dirt.send(message('/dstudio/record/stop'))
 await reply('/dstudio/record/stopped', 10)
 dirt.close()
-process.stdout.write('\r')
+live?.stop()
+live = null
+if (!interactive) process.stdout.write('\r')
 
 // ── Trim to start on the downbeat and end after the tail ──
 const offset = (downbeat ?? playStart + LATENCY) - recordStart
