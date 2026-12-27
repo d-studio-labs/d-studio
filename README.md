@@ -21,6 +21,11 @@ export const parts = {
 }
 ```
 
+Save a file and the timeline updates while the music keeps playing. Here the
+bass is cut short at bar 40, then put back:
+
+![Saving bass.js changes the timeline live, with no restart](docs/images/hot-swap.gif)
+
 ## What you get
 
 - **Live coding with a steady clock.** Edit any file a track imports, save, and
@@ -34,7 +39,7 @@ export const parts = {
 - **Hands on.** Play parts from a MIDI keyboard and turn knobs into live values.
 - **Export and check.** Render a track to WAV, or flag any part that is silent.
 
-![The spatial view: where each part sits around the listener](docs/images/spatial.webp)
+![The spatial view: where each part sits around the listener](docs/images/spatial.gif)
 
 ## Quick start
 
