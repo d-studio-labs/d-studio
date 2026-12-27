@@ -83,11 +83,20 @@ terminal for the timeline.
 
 ## Why isn't there a web version?
 
-The sound is made by SuperCollider, which runs on your computer. The synths,
-master chain, spring reverb and 3D placement are SuperCollider code, and a
-browser has a different audio engine. A web version would mean rewriting all of
-them, and it would sound different. The workflow also depends on local files:
-saving a file hot-swaps the pattern, and samples and exports are plain folders.
+D-Studio is local on purpose.
+
+- **Your files stay yours.** A song is a folder on your disk. You back it up and
+  version it with git yourself. Browser storage is best-effort by default and
+  can be evicted, so it is a poor place for work you can't lose.
+- **It runs offline.** After the one-time setup (npm, SuperDirt, samples),
+  nothing needs an internet connection.
+- **Audio setup is yours.** In a browser, the browser decides latency and audio
+  routing. Here, SuperCollider talks to your audio device directly.
+- **The sound layer isn't browser-ready.** SuperCollider's engine does run in
+  browsers ([SuperSonic](https://github.com/samaaron/supersonic), alpha), but
+  SuperDirt and our master chain, spring reverb and 3D placement are sclang
+  code, and `.space` and `.spring` rely on a feature that SuperSonic only
+  supports from SuperCollider 3.15.
 
 If you want music as code in a browser tab, use [Strudel](https://strudel.cc).
 D-Studio uses its pattern language, so what you learn there carries over.
