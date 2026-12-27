@@ -1,5 +1,5 @@
 #!/bin/sh
-# Syncs tracks/{hello,velvet} and synths/d-studio.scd from examples/playground
+# Syncs tracks/{hello,velvet} from examples/playground
 # (source of truth) into this template. Run after editing a track in
 # playground, before publishing/testing the scaffolder.
 #
@@ -21,8 +21,5 @@ for track in hello velvet; do
     cp "$f" "$DEST/tracks/$track/$(basename "$f")"
   done
 done
-
-echo "→ synths/d-studio.scd"
-cp "$SRC/synths/d-studio.scd" "$DEST/synths/d-studio.scd"
 
 echo "✓ synced playground -> $DEST"

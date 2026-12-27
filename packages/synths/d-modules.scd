@@ -1,5 +1,5 @@
 // d-studio modules: per-event effects SuperDirt runs after the sound.
-// Loaded by startup.scd before the project's synths/ (d-studio.scd).
+// Loaded by startup.scd, with the rest of this package, before the project's own synths/.
 //
 // lpf with a filter envelope, like the browser: .lpf(300).lpenv(3).lpdecay(0.15)
 // opens the filter lpenv octaves above the cutoff and lets it close over lpdecay.

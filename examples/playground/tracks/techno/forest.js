@@ -5,7 +5,7 @@
 //           very wet room: far and everywhere (orbit 8)
 //   puddle  the water drops (bubble), one place low in front on the right that doesn't move, nearly
 //           dry: near, at your feet (orbit 12)
-//   owl     a hoot and three more (dowl, synths/d-studio.scd), up in a different tree each call:
+//   owl     a hoot and three more (dowl, @d-studio-labs/synths), up in a different tree each call:
 //           far behind on the left at bar 28, behind on the right at 44, beside you on the left at 60,
 //           then behind on the right in the outro: the sides alternate (orbit 9)
 //   wolf    a long howl (dwolf), far away and behind at bar 52; at bar 68, four bars before the

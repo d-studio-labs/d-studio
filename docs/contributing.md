@@ -29,9 +29,11 @@ packages/core/
   display/      the browser display (`d-studio display`), see "The display (internals)" below
 packages/synths/
   d-modules.scd the shared filter-envelope SynthDef, loaded by core's startup.scd
+  d-studio.scd  the base synths (dsaw, dpad, dchord, dkick, ...), loaded for every project
+  pad.scd       dstudiopad
 packages/create/
   create.sh     the scaffolder (see getting-started.md)
-  sync.sh       copies tracks/{hello,velvet} + synths/d-studio.scd from
+  sync.sh       copies tracks/{hello,velvet} from
                 examples/playground (source of truth) into templates/project/ —
                 run after editing a track there, before testing/publishing
   templates/project/   what it copies — a full standalone project, own package.json
@@ -113,8 +115,8 @@ npm run display                   # timeline and spatial views in the browser; k
 
 ## Maintaining the scaffolder template
 
-**Maintaining the template:** `tracks/hello/`, `tracks/velvet/` and
-`synths/d-studio.scd` in the template are hand-copies of the same files in
+**Maintaining the template:** `tracks/hello/` and `tracks/velvet/` in the
+template are hand-copies of the same files in
 `examples/playground` (the source of truth for both). Edit a track in
 `examples/playground`, then run `packages/create/sync.sh` from the repo
 root to copy those changes into the template before publishing — it leaves

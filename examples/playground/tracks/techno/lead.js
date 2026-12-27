@@ -7,7 +7,7 @@
 //   · short, plucky notes, with the filter opening a little on each one (.lpenv) and the
 //     cutoff drifting slowly over 23 cycles (.lpf(drift)), so the filter does the evolving
 //   · every fourth pass of the motif, rotated by two steps: a variation you feel, not hear
-// dlead (synths/d-studio.scd), mono and bright-ish, but ducked by the kick (drums.js) and dark
+// dlead (@d-studio-labs/synths), mono and bright-ish, but ducked by the kick (drums.js) and dark
 // above 2.4 kHz. Its own orbit (13). It comes in at bar 80, over eight bars, and carries through
 // the breakdown to the outro (song.js)
 import { note } from '@strudel/core'
