@@ -16,6 +16,7 @@ var playing = IdentityDictionary.new;     // id → synth group
 
 OSCdef(\dstudioKeyOn, { |msg|
 	var event = (latency: latency).putPairs(msg[2..]);
+	~dstudioFieldWake !? { |wake| wake.(event[\orbit] ? 0, latency) };   // space.scd's analyser: this note's orbit is sounding
 	DirtEvent(dirt.orbits @@ (event[\orbit] ? 0), dirt.modules, event).play;
 	event[\synthGroup] !? { |group| playing[msg[1].asInteger] = group };
 }, '/dstudio/key/on').permanent_(true);

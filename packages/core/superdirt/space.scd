@@ -180,46 +180,80 @@ if (mode == "off" or: { \FoaPanB.asClass.isNil }) {
 	// first-order field, and the ten smoothed products of W X Y Z are all the browser needs
 	// to compute the energy that orbit has in any direction. Forwarded as /field (ten
 	// numbers per orbit, then three band powers per orbit) to DSTUDIO_FIELD_PORT (default 57130), where `d-studio display` listens
-	SynthDef(\dstudio_field, { |base|
+	// One synth per orbit, so an orbit nothing is playing on can be paused: its ten products and
+	// three band filters were most of this file's idle CPU, 16 orbits of them at audio rate
+	SynthDef(\dstudio_field, { |base, orbit = 0|
 		var pairs = [[0, 0], [0, 1], [0, 2], [0, 3], [1, 1], [1, 2], [1, 3], [2, 2], [2, 3], [3, 3]];
+		var x = In.ar(base + (orbit * 6), 6);
+		var f = x[0..3] + FoaPanB.ar(x[4], pi / 4, 0) + FoaPanB.ar(x[5], pi.neg / 4, 0);
 		// the products are smoothed by an even lag: a LagUD (fast up, slow down) of a signed product
 		// like W×Y rises on every random peak and sinks slowly, so a noise with no direction at all
 		// read about 0.3 to the left. The display's own release (spatial.js) does the slow fall
-		var fields = dirt.orbits.size.collect { |o|
-			var x = In.ar(base + (o * 6), 6);
-			x[0..3] + FoaPanB.ar(x[4], pi / 4, 0) + FoaPanB.ar(x[5], pi.neg / 4, 0)
-		};
-		var stats = fields.collect { |f|
-			pairs.collect { |p| A2K.kr(Lag.ar(f[p[0]] * f[p[1]], 0.02)) }
-		}.flatten;
-		// then, per orbit, its power below 200 Hz, between 200 and 2000, above 2000: which parts
+		var stats = pairs.collect { |p| A2K.kr(Lag.ar(f[p[0]] * f[p[1]], 0.02)) };
+		// then its power below 200 Hz, between 200 and 2000, above 2000: which parts
 		// share a register, for the masking arcs
-		var bands = fields.collect { |f|
-			var lo = LPF.ar(LPF.ar(f[0], 200), 200);
-			var hi = HPF.ar(HPF.ar(f[0], 2000), 2000);
-			var mid = LPF.ar(LPF.ar(HPF.ar(HPF.ar(f[0], 200), 200), 2000), 2000);
-			[lo, mid, hi].collect { |b| A2K.kr(LagUD.ar(b * b, 0.01, 0.15)) }
-		}.flatten;
-		SendReply.kr(Impulse.kr(60), '/dstudio/field', stats ++ bands);
-	}).add;
+		var lo = LPF.ar(LPF.ar(f[0], 200), 200);
+		var hi = HPF.ar(HPF.ar(f[0], 2000), 2000);
+		var mid = LPF.ar(LPF.ar(HPF.ar(HPF.ar(f[0], 200), 200), 2000), 2000);
+		var bands = [lo, mid, hi].collect { |b| A2K.kr(LagUD.ar(b * b, 0.01, 0.15)) };
+		SendReply.kr(Impulse.kr(60), '/dstudio/field', stats ++ bands, orbit);
+	}, [\ir, \ir]).add;
 	server.sync;
-	~dstudioField = Synth.before(~dstudioMaster, \dstudio_field, [base: orbBus.index]);
-	// The analyser is most of this file's idle CPU (every orbit's ten products and
-	// three band filters, at audio rate). So it is paused until a display asks: `d-studio display`'s server sends
-	// /dstudio/field/on every second while a page is open, and three seconds without it pauses the analyser again
-	~dstudioField.run(false);
-	OSCdef(\dstudioFieldOn, {
-		fieldSeen = SystemClock.seconds;
-		if (fieldRunning.not) { ~dstudioField.run(true); fieldRunning = true };
-	}, '/dstudio/field/on').permanent_(true);
-	{
-		loop {
-			1.wait;
-			if (fieldRunning and: { SystemClock.seconds - fieldSeen > 3 }) { ~dstudioField.run(false); fieldRunning = false };
-		}
-	}.fork(SystemClock);
+	// An orbit is analysed while a display is open (`d-studio display`'s server sends
+	// /dstudio/field/on every second; three seconds without it is closed) and something is
+	// sounding on it: an event wakes its orbit, and the orbit sleeps again once the field
+	// it measures has been silent (reverb and delay tails included) for two seconds.
+	// Every frame is all the orbits' numbers, in the same layout as when one synth did them
+	// all: a sleeping orbit's are zeros
+	~dstudioFields = dirt.orbits.size.collect { |o| Synth.newPaused(\dstudio_field, [base: orbBus.index, orbit: o], ~dstudioMaster, \addBefore) };
 	~fieldAddr = NetAddr("127.0.0.1", ("DSTUDIO_FIELD_PORT".getenv ?? "57130").asInteger);
-	OSCdef(\dstudioField, { |msg| ~fieldAddr.sendMsg('/field', *msg[3..]) }, '/dstudio/field');
+	{
+		var n = dirt.orbits.size, fields = ~dstudioFields, addr = ~fieldAddr;
+		var seen = 0, displayOn = false;
+		var awake = Array.fill(n, false), running = Array.fill(n, false), quietSince = Array.fill(n, 0);
+		var values = Array.fill(n, { Array.fill(13, 0) });
+		var floor = 1e-8;   // power: −80 dB
+		var settle = { |o|
+			var want = displayOn and: { awake[o] };
+			if (want != running[o]) {
+				fields[o].run(want);
+				running[o] = want;
+				if (want) { quietSince[o] = SystemClock.seconds } { values[o] = Array.fill(13, 0) };
+			};
+		};
+		// the note's sound is `latency` seconds off yet, so the two seconds of quiet count from then
+		~dstudioFieldWake = { |index, latency = 0|
+			var o = index.asInteger % n;
+			awake[o] = true;
+			quietSince[o] = SystemClock.seconds + latency;
+			settle.(o);
+		};
+		// what the notes' own orbits are: dirt.receiveAction runs for every /dirt/play and /play2
+		dirt.receiveAction = { |event| ~dstudioFieldWake.(event[\orbit] ? 0, event[\latency] ? 0) };
+		OSCdef(\dstudioFieldOn, {
+			seen = SystemClock.seconds;
+			if (displayOn.not) { displayOn = true; n.do(settle) };
+		}, '/dstudio/field/on').permanent_(true);
+		OSCdef(\dstudioField, { |msg|
+			var o = msg[2].asInteger;
+			var v = msg[3..];
+			values[o] = v;
+			if ((v[0] + v[10] + v[11] + v[12]) > floor) { quietSince[o] = SystemClock.seconds } {
+				if (SystemClock.seconds - quietSince[o] > 2) { awake[o] = false; settle.(o) };
+			};
+		}, '/dstudio/field').permanent_(true);
+		{
+			loop {
+				if (displayOn and: { SystemClock.seconds - seen > 3 }) { displayOn = false; n.do(settle) };
+				if (displayOn) {
+					// a frame at the analyser's own rate while anything is sounding; a slow one otherwise,
+					// so the display still knows the field is being measured
+					addr.sendMsg('/field', *(values.collect { |v| v[0..9] }.flatten ++ values.collect { |v| v[10..12] }.flatten));
+				};
+				if (running.any { |r| r }) { (1 / 60).wait } { 0.25.wait };
+			}
+		}.fork(SystemClock);
+	}.value;
 
 	// the orbits' delay learns the new controls, the sphere stage goes in just
 	// before the monitor, and the chain is rebuilt (setting outBus rebuilds it)
