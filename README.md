@@ -2,11 +2,12 @@
 
 [![CI](https://github.com/d-studio-labs/d-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/d-studio-labs/d-studio/actions/workflows/ci.yml)
 
-**Your song is a file. Edit it while it plays.**
+**Music as code: a whole song in plain JavaScript.**
 
-Write drums, bass and chords as short lines of JavaScript, press play, and keep
-changing them. Every save lands in time and the music never stops. The sound
-comes from SuperCollider, a real synthesis engine.
+Patterns, arrangement, automation and 3D placement are ordinary functions and
+files. You can read them, reuse them, diff them and keep them in git, instead of
+hiding them in a project file only one app can open. SuperCollider plays the
+result, and saving a file changes the music while it plays.
 
 ![The timeline: one row per part, the whole song on one screen](docs/images/timeline.png)
 
@@ -29,6 +30,8 @@ bass is cut short at bar 40, then put back:
 
 ## What you get
 
+- **Songs as source code.** A track is a folder of JavaScript. Share a motif as a
+  function, review a mix change as a diff, branch an arrangement like any repo.
 - **Live coding with a steady clock.** Edit any file a track imports, save, and
   the running pattern is replaced. Nothing restarts.
 - **Real synthesis.** Your sounds are [SuperCollider](https://supercollider.github.io/)
