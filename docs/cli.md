@@ -22,14 +22,15 @@ d-studio test -- velvet --from 32   # solo-renders each part, flags any effectiv
 d-studio display          # timeline and spatial (the ambisonic sphere) in the browser, following d-studio play's clock
 ```
 
-In a terminal, `dirt` and `play` keep a live status line at the bottom and take single keys:
+In a terminal, `dirt`, `play` and `export` keep a live status line at the bottom and take single keys:
 
-| Command | Keys                                                                                                                 |
-| ------- | -------------------------------------------------------------------------------------------------------------------- |
-| `dirt`  | `r` restart · `l` raw sclang log on/off · `q` quit (full log in `.d-studio/dirt.log`)                                |
-| `play`  | `space` pause/play · `←`/`→` previous/next bar · `0` first bar · `l` loop on/off · `v` every cycle on/off · `q` quit |
+| Command  | Keys                                                                                                                 |
+| -------- | -------------------------------------------------------------------------------------------------------------------- |
+| `dirt`   | `r` restart · `l` raw sclang log on/off · `q` quit (full log in `.d-studio/dirt.log`)                                |
+| `export` | `q` cancel (stops the recording, writes nothing)                                                                     |
+| `play`   | `space` pause/play · `←`/`→` previous/next bar · `0` first bar · `l` loop on/off · `v` every cycle on/off · `q` quit |
 
-Without a terminal, or with `CI` set, both print plain lines. `NO_COLOR` drops the colors.
+Without a terminal, or with `CI` set, they print plain lines. `NO_COLOR` drops the colors.
 
 `d-studio play`/`check` with no track named use `tracks/.default` (one line,
 a track's folder name) if the project has one, else whichever track folder

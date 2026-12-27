@@ -62,11 +62,12 @@ export function liveLine(render, onKey) {
     if (drawn) write(CLEAR_LINE)
     drawn = false
   }
+  const originals = {}
   for (const method of ['log', 'error', 'warn']) {
-    const original = console[method].bind(console)
+    const original = (originals[method] = console[method])
     console[method] = (...args) => {
       erase()
-      original(...args)
+      original.apply(console, args)
       draw()
     }
   }
@@ -79,6 +80,7 @@ export function liveLine(render, onKey) {
   const stop = () => {
     clearInterval(timer)
     erase()
+    Object.assign(console, originals)
     if (process.stdin.isRaw) process.stdin.setRawMode(false)
   }
   process.on('exit', stop)
