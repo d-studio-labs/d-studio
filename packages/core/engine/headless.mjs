@@ -564,6 +564,9 @@ const knob = (n, value, channel) => {
 // pads (lib/controllers/) aren't keys: they print which pad, for now, and play nothing
 const padOf = (note, channel) =>
   channel === controller.pads?.channel ? controller.pads.notes.indexOf(note) + 1 || null : null
+// MIDI lines from the first scan wait for the header, which shows them as one row
+const startupMidi = []
+let booting = true
 const closeMidi = listen({
   onNoteOn: (key, velocity, channel) => {
     const pad = padOf(key, channel)
@@ -572,7 +575,7 @@ const closeMidi = listen({
   },
   onNoteOff: (key, channel) => padOf(key, channel) || keyUp(key),
   onCC: knob,
-  log: console.log,
+  log: (line) => (booting ? startupMidi.push(line) : console.log(line)),
 })
 
 // ── Boot ──
@@ -598,12 +601,16 @@ try {
     row('lanes', track.lanes.join(' '))
     if (keys) row('keys', keys.replace(/^ · (keys( by page)?: )?/, ''))
     if (muted) row('muted', muted.replace(/^ · /, ''))
+    const devices = startupMidi.filter((l) => l.startsWith('MIDI ✓ ')).map((l) => l.slice(7))
+    row('midi', devices.length ? devices.join(' · ') : dim('no controller (plug one in any time)'))
     if (waiting) row('', yellow(waiting.replace(/^ · /, '')))
   } else {
     console.log(
       `${flags.paused ? '⏸' : '▶'} ${trackName} · ${track.bpm} BPM${length}${looping} · ${LATENCY * 1000} ms latency · lanes: ${track.lanes.join(' ')}${keys}${muted}${waiting}`,
     )
   }
+  if (!interactive) startupMidi.forEach((line) => console.log(line))
+  booting = false
   live = startLive()
 } catch (err) {
   console.error(`✗ ${trackName}: ${err.message}`)
