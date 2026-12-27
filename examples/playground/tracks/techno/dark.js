@@ -1,5 +1,5 @@
 // ── Dark drone: the tease before the kick, and a marker between states ──
-// dbasspad (synths/d-studio.scd) on F2 and C3 (a fifth, no third: bare and dark), and under it
+// dbasspad (@d-studio-labs/synths) on F2 and C3 (a fifth, no third: bare and dark), and under it
 // bass.js's sub on F1. It breathes, and each breath is a swell: a note of eight bars (15 s) that
 // comes up over 8 s and rushes at the top, holds 1 s, falls over 4 s and rests for the last 2 s,
 // then the next one. Inside each breath the low-pass climbs three times higher and the level
@@ -13,7 +13,7 @@ import '@d-studio-labs/core/fx'
 import '@d-studio-labs/core/space'
 import { BPM, during, env, DARK_BUILD, DARK_OUTRO } from './song.js'
 
-// dbasspad's own controls (synths/d-studio.scd)
+// dbasspad's own controls (@d-studio-labs/synths)
 const bright = createParam('bright')
 const rise = createParam('rise')
 const swell = createParam('swell')

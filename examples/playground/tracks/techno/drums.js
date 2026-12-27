@@ -17,7 +17,7 @@ import { createParam, gain, note, sine, sound, stack } from '@strudel/core'
 import { SIXTEENTH } from '@d-studio-labs/core/fx'
 import { during, env, KICK, KICK_LEVEL, RUMBLE_OPEN, TEASE_BARS, TEASE_DEPTH } from './song.js'
 
-// dkick's own controls (synths/d-studio.scd): the tail's curve and the click level
+// dkick's own controls (@d-studio-labs/synths): the tail's curve and the click level
 const curve = createParam('curve')
 const click = createParam('click')
 

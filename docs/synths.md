@@ -24,5 +24,7 @@ Synths are SuperCollider `SynthDef`s. Any `.scd` file in your project's
 
 A SynthDef should take `sustain`, `freq`, `pan`, `speed` and `accelerate`, end
 in `DirtPan.ar`, and use `doneAction: 2` so notes free themselves. Use core
-UGens only if it has to work without sc3-plugins. `synths/d-studio.scd` in the
-starter project has working examples.
+UGens only if it has to work without sc3-plugins. `packages/synths/d-studio.scd`
+(the base collection every project gets, `@d-studio-labs/synths`) has working
+examples. A synth of the same name in your project's `synths/` replaces the
+base one.

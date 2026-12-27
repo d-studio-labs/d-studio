@@ -1,5 +1,5 @@
 // ── Sub drone: the floor under the dark pad ──
-// dsub (synths/d-studio.scd): a sine on F1 (44 Hz, the root of the pad's F minor), breathing with
+// dsub (@d-studio-labs/synths): a sine on F1 (44 Hz, the root of the pad's F minor), breathing with
 // the dark pad in the same eight-bar slots (dark.js has the shape): a swell, a short hold, a fall,
 // a rest. It was the kick's companion (offbeat hits); now it doesn't answer the kick, it holds.
 // A little 2nd harmonic (voice) so it still reads on small speakers; that level drifts slowly

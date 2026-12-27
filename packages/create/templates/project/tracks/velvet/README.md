@@ -34,10 +34,11 @@ npm run play -- velvet
 
 `bass.js`/`drums.js`/`keys.js`/`fx.js` use custom SuperDirt SynthDefs
 (`dbass`, `dkick`, `dkeys`, `dstrings`, `dpluck`, `dwhite`) rather than
-samples or `@d-studio-labs/synths`. They're defined in `synths/d-studio.scd`
-at this project's root — loaded automatically after the engine's own synths
-(see `d-studio dirt`'s startup log). That file ships with a few more SynthDefs
-than this track uses; feel free to trim it down or build on it.
+samples. They're part of `@d-studio-labs/synths`, the base collection every
+project gets (`d-studio.scd` in that package), loaded automatically at boot
+(see `d-studio dirt`'s startup log). To change one for this project, define a
+SynthDef of the same name in `synths/` at the project's root: it replaces the
+base one.
 
 ## Arrangement
 

@@ -4,7 +4,7 @@ import { fadeIn } from '@d-studio-labs/core/arrange'
 import '@d-studio-labs/core/space'
 import { HISS_FADE } from './song.js'
 
-// dhiss (synths/d-studio.scd): a flat noise bed. legato 2.5, as in harbor and lantern-ambient
+// dhiss (@d-studio-labs/synths): a flat noise bed. legato 2.5, as in harbor and lantern-ambient
 // (~/Work/music): three notes overlap at any time, so the crossfades between them are only a
 // small part of the level and the bed is steady. At legato 1.25 only two overlap and every bar's
 // crossfade dipped the hiss by 3 dB, a swell like small waves. That's twice the power of 1.25, so
