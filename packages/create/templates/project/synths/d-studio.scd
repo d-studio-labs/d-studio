@@ -8,21 +8,38 @@
 
 (
 // dsaw: five detuned saws — dub bass and chord stabs. detune in semitones (±)
-SynthDef(\dsaw, { |out, sustain = 1, pan, freq = 440, speed = 1, accelerate = 0, detune = 0.2|
+//   spread  0-1 pans the five saws across the stereo field, the outer pair hardest (0 = the plain mono voice, the
+//           default). The mid is the same signal at every setting and the side is high-passed at 150 Hz (24 dB/oct), so a
+//           bass stays in the middle
+SynthDef(\dsaw, { |out, sustain = 1, pan, freq = 440, speed = 1, accelerate = 0, detune = 0.2, spread = 0|
 	var env = EnvGen.ar(Env.linen(0.002, 0.996, 0.002, 1, -3), timeScale: sustain, doneAction: 2);
 	var f = freq * DirtFreqScale.kr(speed, accelerate, sustain);
-	var sound = Mix(Saw.ar(f * ([-1, -0.5, 0, 0.5, 1] * detune).midiratio)) * 0.2;
-	Out.ar(out, DirtPan.ar(sound, ~dirt.numChannels, pan, env));
+	var voices = Saw.ar(f * ([-1, -0.5, 0, 0.5, 1] * detune).midiratio);
+	var mono = Mix(voices) * 0.2;
+	var side = HPF.ar(HPF.ar(Mix(voices * [-1, -0.5, 0, 0.5, 1]) * 0.2 * spread.clip(0, 1), 150), 150);   // 24 dB/oct: the lows stay in the middle
+	var wide = mono + ([1, -1] * side);
+	Out.ar(out, Select.ar(spread > 0, [
+		DirtPan.ar(mono, ~dirt.numChannels, pan, env),
+		DirtPan.ar(wide, ~dirt.numChannels, pan, env)
+	]));
 }).add;
 
 // dpad: string-ish pad — four saws with a slow ensemble wobble, low-passed by pitch
-SynthDef(\dpad, { |out, sustain = 1, pan, freq = 440, speed = 1, accelerate = 0, detune = 0.15|
+//   spread  0-1 pans the four saws across the stereo field (0 = the plain mono pad, the default). The mid is the
+//           same signal at every setting and the side is high-passed at 150 Hz (24 dB/oct)
+SynthDef(\dpad, { |out, sustain = 1, pan, freq = 440, speed = 1, accelerate = 0, detune = 0.15, spread = 0|
 	var env = EnvGen.ar(Env.linen(0.002, 0.996, 0.002, 1, -3), timeScale: sustain, doneAction: 2);
 	var f = freq * DirtFreqScale.kr(speed, accelerate, sustain);
 	var wobble = LFNoise2.kr(0.3 ! 4).range(-0.08, 0.08);
-	var sound = Mix(Saw.ar(f * ([-1, -0.33, 0.33, 1] * detune + wobble).midiratio)) * 0.25;
-	sound = LPF.ar(sound, (f * 6).clip(200, 8000));
-	Out.ar(out, DirtPan.ar(sound, ~dirt.numChannels, pan, env));
+	var voices = Saw.ar(f * ([-1, -0.33, 0.33, 1] * detune + wobble).midiratio);
+	var cutoff = (f * 6).clip(200, 8000);
+	var mono = LPF.ar(Mix(voices) * 0.25, cutoff);
+	var side = HPF.ar(HPF.ar(Mix(voices * [-1, -0.33, 0.33, 1]) * 0.25 * spread.clip(0, 1), 150), 150);   // 24 dB/oct: the lows stay in the middle
+	var wide = LPF.ar((Mix(voices) * 0.25) + ([1, -1] * side), cutoff);
+	Out.ar(out, Select.ar(spread > 0, [
+		DirtPan.ar(mono, ~dirt.numChannels, pan, env),
+		DirtPan.ar(wide, ~dirt.numChannels, pan, env)
+	]));
 }).add;
 
 // dpadsweep: dpad through a resonant low-pass swept by a slow sine inside the
