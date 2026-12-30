@@ -7,9 +7,10 @@
 //   · very wet, and wide: round the head (.sphere) turning slowly
 //   · ducked by the kick, the lightest of the lot (drums.js)
 // Its own orbit (14). It comes in at bar 88, with the rumble opening, and rings out after bar 124
+import '@d-studio-labs/core/fx'
 import '@d-studio-labs/core/space'
 import { drone } from './dark.js'
-import { during, AIR } from './song.js'
+import { during, AIR, ROOM } from './song.js'
 
 export const air = drone('f5,c6', 'dpadtex')
   .lfohz(0.03)
@@ -18,6 +19,7 @@ export const air = drone('f5,c6', 'dpadtex')
   .gain(0.12)
   .room(0.9)
   .size(0.95)
+  .roomtype(ROOM)
   .sphere(1)
   .width(0.3)
   .spin(1 / 12)
