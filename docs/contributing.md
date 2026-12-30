@@ -25,7 +25,7 @@ or a real install, since both put same-scope packages side by side under
 packages/core/
   engine/       the runtime: scheduling, MIDI in, OSC out, export, the CLI (cli.mjs)
   lib/          composition helpers tracks import (see the exports table in cli.md)
-  superdirt/    startup, master (console, glue/tape/limiter), space (ATK), spring, midi, record
+  superdirt/    startup, master (console, glue/tape/limiter), space (ATK), spring, reverb (NHHall), midi, record
   display/      the browser display (`d-studio display`), see "The display (internals)" below
 packages/synths/
   d-modules.scd the shared filter-envelope SynthDef, loaded by core's startup.scd

@@ -196,3 +196,18 @@ export const drivetone = createParam('drivetone')
  * @type {(value: number | string | Pattern) => Pattern}
  */
 export const drivelpf = createParam('drivelpf')
+
+// ── Room type (superdirt/reverb.scd): which reverb an orbit's .room and .size drive. An orbit
+// setting, like the room itself (the lanes on an orbit share one reverb: the last event wins).
+// NHHall needs sc3-plugins; without it the orbit keeps SuperDirt's room ──
+
+/**
+ * Which reverb the orbit's `.room` and `.size` drive: `'stock'` (SuperDirt's, the default) or
+ * `'nh'` (NHHall: a smoother tail, about 3.8× the CPU per orbit in use). Give a reverb lane its
+ * own orbit, since the orbit's lanes share one reverb.
+ *
+ * @example
+ * .orbit(3).room(0.4).size(0.8).roomtype('nh')
+ * @type {(value: string | Pattern) => Pattern}
+ */
+export const roomtype = createParam('roomtype')
