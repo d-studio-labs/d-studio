@@ -13,7 +13,7 @@
 import { note } from '@strudel/core'
 import { drift } from '@d-studio-labs/core/mod'
 import { DOTTED_EIGHTH } from '@d-studio-labs/core/fx'
-import { during, env, LEAD } from './song.js'
+import { during, env, LEAD, ROOM } from './song.js'
 
 const motif = 'f4 ~ ab4 c5 ~ g4 ~'
 
@@ -34,5 +34,6 @@ export const lead = note(motif)
   .delayfeedback(0.45)
   .room(0.65)
   .size(0.95)
+  .roomtype(ROOM)
   .orbit(13)
   .apply(during(LEAD))

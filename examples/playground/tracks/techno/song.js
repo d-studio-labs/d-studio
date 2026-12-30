@@ -27,6 +27,11 @@ import { gain } from '@strudel/core'
 //  28  an owl calls, far off; again at 44 and 60, nearer
 //  52  a wolf howls, far away; at 68 it's close, four bars before the drop
 // 124  the owl calls once more, in the outro
+
+// The reverb behind .room on the lead, pad and air orbits: 'nh' (NHHall, a smoother tail, about
+// 1.1 % CPU per orbit in use) or 'stock' (SuperDirt's room). Needs `d-studio dirt` with NHHall.
+export const ROOM = 'nh'
+
 export const BPM = 128
 export const BARS = 128
 export const HISS_FADE = [0, 16]

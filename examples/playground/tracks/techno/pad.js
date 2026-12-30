@@ -13,7 +13,7 @@
 import { createParam, gain, note, stack } from '@strudel/core'
 import '@d-studio-labs/core/fx'
 import '@d-studio-labs/core/space'
-import { BPM, during, env, PAD, PAD_LEVEL } from './song.js'
+import { BPM, during, env, PAD, PAD_LEVEL, ROOM } from './song.js'
 
 // SuperDirt's .attack/.release envelope runs from the note's start: attack, then hold
 // (0 unless it's set), then release, then silence. With only attack and release, a
@@ -47,6 +47,7 @@ export const tex = held('f2', 'dpadtex').hpf(60).room(0.7).gain(0.35)
 export const pad = stack(tex.apply(during(PAD.tex)), mid.apply(during(PAD.mid)), main.apply(during(PAD.main)))
   .mul(gain(env(...PAD_LEVEL)))
   .size(0.9)
+  .roomtype(ROOM)
   .drive(0.3)
   .drivetone(0.6)
   // the whole orbit round the head, turning once every 16 bars (the drive and rooms are already in it)
