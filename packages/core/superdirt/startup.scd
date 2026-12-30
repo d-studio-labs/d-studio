@@ -43,7 +43,7 @@ var here = thisProcess.nowExecutingPath !? { |p| p.dirname } ?? { File.getcwd +/
 var project = File.getcwd;
 
 s.options.numBuffers = 1024 * 256;   // room for Dirt-Samples
-s.options.memSize = 8192 * 32;       // delay/reverb buffers
+s.options.memSize = 8192 * if (\NHHall.asClass.notNil) { 48 } { 32 };   // delay/reverb buffers (NHHall, per orbit, needs the extra: reverb.scd)
 s.options.numWireBufs = 2048;
 s.options.maxNodes = 1024 * 32;
 s.options.sampleRate = nil;          // follow the device: forcing a rate it can't do pitch-shifts everything
@@ -72,6 +72,7 @@ s.waitForBoot {
 	(here +/+ "master.scd").load;    // master bus, meter, kick ducking
 	(here +/+ "space.scd").load;     // ambisonics (ATK): .space .sphere .azim .spin .elev
 	(here +/+ "spring.scd").load;    // spring reverb: .spring .springdecay .springtone
+	(here +/+ "reverb.scd").load;    // NHHall beside the room: .roomtype('nh')
 	(here +/+ "drive.scd").load;     // drive: .drive .drivetone
 	(here +/+ "midi.scd").load;      // live keys from the engine, with note-offs
 	(here +/+ "record.scd").load;    // npm run export: records the master

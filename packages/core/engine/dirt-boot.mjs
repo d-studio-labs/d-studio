@@ -17,7 +17,7 @@ const STAGES = [
   ['samples', 'samples'],
   ['modules', 'modules'],
 ]
-const MODULE_LINE = /^(MASTER|SPACE|SPRING|DRIVE|KEYS|RECORD):/
+const MODULE_LINE = /^(MASTER|SPACE|SPRING|ROOM|DRIVE|KEYS|RECORD):/
 const FRAMES = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
 const BARS = ' ▁▂▃▄▅▆▇█'
 
