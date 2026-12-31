@@ -52,15 +52,16 @@ which needs nothing but Node.
 
 ## `@d-studio-labs/core`'s exports
 
-| Subpath                       | What                                                                                    |
-| ----------------------------- | --------------------------------------------------------------------------------------- |
-| `@d-studio-labs/core/mod`     | `drift` (perlin), `sweep` (sine), `ramp`, `gate`                                        |
-| `@d-studio-labs/core/arrange` | `arrangement(bars)` → `during(…ranges)`, `env(…points)`, `fadeIn`/`fadeOut`             |
-| `@d-studio-labs/core/fx`      | echo times, `evolvingFilter`, `dubSpace`, `dubChord`, delay, spring & `roomtype` params |
-| `@d-studio-labs/core/drums`   | `heartbeat(root)` — a dark kick tuned to the track's root                               |
-| `@d-studio-labs/core/space`   | ambisonic params: `space`, `sphere`, `width`, `roll`, `azim`, `spin`, `elev`, `glide`   |
-| `@d-studio-labs/core/master`  | `master(n)`, `eqlow`/`eqmid`/`eqhigh`, `mhpf`, `mlpf`, `mres` — the console             |
-| `@d-studio-labs/core/midi`    | `midi(part)`, `cc(n)`, `knob(i)`, `around(i, low, high)`, `controls(parts, map)`        |
+| Subpath                        | What                                                                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `@d-studio-labs/core/mod`      | `drift` (perlin), `sweep` (sine), `ramp`, `gate`                                                                          |
+| `@d-studio-labs/core/arrange`  | `arrangement(bars)` → `during(…ranges)`, `env(…points)`, `fadeIn`/`fadeOut`                                               |
+| `@d-studio-labs/core/fx`       | echo times, `evolvingFilter`, `dubSpace`, `dubChord`, delay, spring & `roomtype` params                                   |
+| `@d-studio-labs/core/drums`    | `heartbeat(root)` — a dark kick tuned to the track's root                                                                 |
+| `@d-studio-labs/core/space`    | ambisonic params: `space`, `sphere`, `width`, `roll`, `azim`, `spin`, `elev`, `glide`                                     |
+| `@d-studio-labs/core/machines` | controls of the `dsid`, `dfm` and `dvox` synths: `wave`, `osc2mode`, `osc2freq`, `fmfb`, `tone`, `vox1`, `vox2`, `breath` |
+| `@d-studio-labs/core/master`   | `master(n)`, `eqlow`/`eqmid`/`eqhigh`, `mhpf`, `mlpf`, `mres` — the console                                               |
+| `@d-studio-labs/core/midi`     | `midi(part)`, `cc(n)`, `knob(i)`, `around(i, low, high)`, `controls(parts, map)`                                          |
 
 A track is a folder with an `index.js` exporting `BPM`, optional `BARS`, optional `KEY`
 (a label for the display, e.g. `'D min'`), and `parts` (each key one part: a row in the timeline). Saving any file a track imports hot-swaps the
